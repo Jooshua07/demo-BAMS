@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "BAMS Demo",
+  "short_name": "BAMS",
+  "start_url": "./Bantu-Office-Home.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5ef",
+  "theme_color": "#123253",
+  "icons": [
+    {
+      "src": "bams-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "bams-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
