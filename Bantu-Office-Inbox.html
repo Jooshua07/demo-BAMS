@@ -111,6 +111,11 @@
   .quiet { background:var(--surface); color:var(--navy); border-color:var(--line); }
   .quiet[aria-pressed="true"], .row[aria-current="true"] { background:#e8edf0; }
   .row[aria-current="true"] { border-radius:6px; }
+  .split > .panel, #queue .row, #queue .row > span { min-width: 0; }
+  #queue .row > span { flex: 1 1 0; }
+  #queue .row-title, #queue .detail, #file-title, #file-note, #queue-status, #picked {
+    overflow-wrap: anywhere;
+  }
   .fields { display:grid; gap:10px; }
   .fields label { display:grid; gap:4px; font-weight:600; }
   input, select, textarea { font:inherit; max-width:100%; color:var(--ink); background:white; border:1px solid #c7ced0; border-radius:6px; padding:7px 9px; }
