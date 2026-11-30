@@ -1,0 +1,44 @@
+dialog:modal {
+  max-height: min(90vh, 850px);
+  box-shadow: 0 22px 70px #10284233;
+}
+dialog.wide-form {
+  width: min(900px, calc(100% - 32px));
+  overflow: auto;
+}
+.split-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.split-form .form-details {
+  max-height: min(65vh, 610px);
+  overflow: auto;
+  padding: 3px 9px 4px 3px;
+}
+.upload-zone {
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  justify-items: start;
+  padding: 22px;
+  min-height: 240px;
+  border: 1px dashed #98a9b4;
+  border-radius: 12px;
+  background: #f3f4ef;
+  overflow-wrap: anywhere;
+}
+.upload-zone[data-dragging] { background: #e4edf2; outline: 2px solid #597b9c; }
+.upload-zone input { width: 100%; }
+.project-row { cursor: pointer; }
+.project-row:hover, .project-row:focus-within { background: #e9eeef; }
+.project-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 680px) {
+  .split-form { grid-template-columns: minmax(0, 1fr); }
+  .split-form .form-details { max-height: none; overflow: visible; }
+  .upload-zone { min-height: 145px; }
+}
+
+.upload-zone[data-drag] { background: #e4edf2; outline: 2px solid #597b9c; }
+#project-form textarea { width: 100%; padding: 8px; font: inherit; border: 1px solid #c9cfd1; border-radius: 6px; }
