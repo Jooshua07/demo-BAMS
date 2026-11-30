@@ -22,5 +22,15 @@
       container.append(open);
     }
   }
-  window.officeFiles = {preview};
+  function previewButton(button, id, panel, open, activate) {
+    button.id = "preview-row-" + id;
+    button.setAttribute("aria-controls", panel);
+    button.setAttribute("aria-expanded", String(open));
+    if (open) button.setAttribute("aria-current", "true");
+    button.addEventListener("click", event => {
+      activate();
+      if (event.detail === 0) document.getElementById(button.id)?.focus({preventScroll:true});
+    });
+  }
+  window.officeFiles = {preview,previewButton};
 })();

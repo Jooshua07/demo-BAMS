@@ -213,15 +213,14 @@ function action(label, target, classes = "quiet") {
   link.href = target;
   return link;
 }
-function row(label, detail, chosen, handler) {
+function row(label, detail, id, chosen, handler) {
   const item = document.createElement("li");
   const button = make("button", "", "row");
   button.type = "button";
-  if (chosen) button.setAttribute("aria-current", "true");
+  officeFiles.previewButton(button, id, "document-detail", chosen, handler);
   const copy = document.createElement("span");
   copy.append(make("span", label, "row-title"), make("span", detail, "detail"));
   button.append(copy);
-  button.addEventListener("click", handler);
   item.append(button);
   return item;
 }
@@ -242,15 +241,19 @@ const render = () => {
   if (!visible.includes(selected)) selected = undefined;
   el("#count").textContent = String(visible.length);
   el("#document-list").replaceChildren(...visible.map(item => row(item.title,
-    [item.type, item.date, projectName(item.project), item.party, item.ref].filter(Boolean).join(" · "), item === selected,
+    [item.type, item.date, projectName(item.project), item.party, item.ref].filter(Boolean).join(" · "), item.id, item === selected,
     () => {
-      selected = item;
+      selected = selected === item ? undefined : item;
       render();
-      if (matchMedia("(max-width: 900px)").matches) el("#document-detail").scrollIntoView({block:"start"});
+      if (selected && matchMedia("(max-width: 900px)").matches) el("#document-detail").scrollIntoView({block:"start"});
     })));
   if (!visible.length) el("#document-list").append(make("li", "No matching documents.", "state"));
   el("#document-detail").hidden = !selected;
-  if (!selected) return;
+  if (!selected) {
+    el("#document-preview").replaceChildren();
+    el("#document-actions").replaceChildren();
+    return;
+  }
   el("#document-title").textContent = selected.title;
   el("#document-facts").textContent = [selected.type, projectName(selected.project), selected.date, selected.party, selected.ref].filter(Boolean).join(" · ");
   preview(el("#document-preview"), selected);

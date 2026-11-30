@@ -111,6 +111,7 @@
   .quiet { background:var(--surface); color:var(--navy); border-color:var(--line); }
   .quiet[aria-pressed="true"], .row[aria-current="true"] { background:#e8edf0; }
   .row[aria-current="true"] { border-radius:6px; }
+  #register button[aria-expanded="true"] { text-decoration: underline; }
   .fields { display:grid; gap:10px; }
   .fields label { display:grid; gap:4px; font-weight:600; }
   input, select, textarea { font:inherit; max-width:100%; color:var(--ink); background:white; border:1px solid #c7ced0; border-radius:6px; padding:7px 9px; }
@@ -194,18 +195,6 @@ function action(label, target, classes = "quiet") {
   link.href = target;
   return link;
 }
-function row(label, detail, chosen, handler) {
-  const item = document.createElement("li");
-  const button = make("button", "", "row");
-  button.type = "button";
-  if (chosen) button.setAttribute("aria-current", "true");
-  const copy = document.createElement("span");
-  copy.append(make("span", label, "row-title"), make("span", detail, "detail"));
-  button.append(copy);
-  button.addEventListener("click", handler);
-  item.append(button);
-  return item;
-}
 const preview = officeFiles.preview;
 
 let records = [];
@@ -233,8 +222,11 @@ function render() {
     const tr = table.insertRow();
     const button = make("button", item.title, "text-button");
     button.type = "button";
-    if (selected === item) button.setAttribute("aria-current", "true");
-    button.onclick = () => { selected = item; render(); el("#record-detail").scrollIntoView({block:"nearest"}); };
+    officeFiles.previewButton(button, item.id, "record-detail", selected === item, () => {
+      selected = selected === item ? undefined : item;
+      render();
+      if (selected) el("#record-detail").scrollIntoView({block:"nearest"});
+    });
     tr.insertCell().append(button);
     [item.party,item.ref || "—",item.due].forEach(value => tr.insertCell().textContent = value);
     tr.insertCell().append(make("span",status(item),"status " + statuses[status(item)]));
@@ -245,7 +237,11 @@ function render() {
     cell.textContent = "No matching compliance records.";
   }
   el("#record-detail").hidden = !selected;
-  if (!selected) return;
+  if (!selected) {
+    el("#certificate").replaceChildren();
+    el("#actions").replaceChildren();
+    return;
+  }
   el("#record-title").textContent = selected.title;
   el("#facts").textContent = [selected.party,selected.ref,"Renewal due " + selected.due].filter(Boolean).join(" · ");
   preview(el("#certificate"), selected);

@@ -203,15 +203,14 @@ function action(label, target, classes = "quiet") {
   link.href = target;
   return link;
 }
-function row(label, detail, chosen, handler) {
+function row(label, detail, id, chosen, handler) {
   const item = document.createElement("li");
   const button = make("button", "", "row");
   button.type = "button";
-  if (chosen) button.setAttribute("aria-current", "true");
+  officeFiles.previewButton(button, id, "selection", chosen, handler);
   const copy = document.createElement("span");
   copy.append(make("span", label, "row-title"), make("span", detail, "detail"));
   button.append(copy);
-  button.addEventListener("click", handler);
   item.append(button);
   return item;
 }
@@ -234,14 +233,18 @@ function render() {
   el("#follow").setAttribute("aria-pressed", String(following));
   el("#queue-label").textContent = (following ? "Follow-up" : "Needs Review") + " · " + visible.length;
   if (!visible.includes(selected)) selected = undefined;
-  el("#queue").replaceChildren(...visible.map(item => row(item.title, item.date + (item.note ? " · " + item.note : ""), item === selected, () => {
-    selected = item;
+  el("#queue").replaceChildren(...visible.map(item => row(item.title, item.date + (item.note ? " · " + item.note : ""), item.id, item === selected, () => {
+    selected = selected === item ? undefined : item;
     render();
-    if (matchMedia("(max-width: 900px)").matches) el("#selection").scrollIntoView({block:"start"});
+    if (selected && matchMedia("(max-width: 900px)").matches) el("#selection").scrollIntoView({block:"start"});
   })));
   if (!visible.length) el("#queue").append(make("li", "No files in this view.", "state"));
   el("#selection").hidden = !selected;
-  if (!selected) return;
+  if (!selected) {
+    el("#file-preview").replaceChildren();
+    el("#file-actions").replaceChildren();
+    return;
+  }
   const item = selected;
   el("#file-title").textContent = item.title;
   el("#file-note").textContent = item.note || "No note added.";
