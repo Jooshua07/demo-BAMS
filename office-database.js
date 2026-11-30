@@ -109,6 +109,7 @@
     get: (store, id) => transact(store, "readonly", table => table.get(id)),
     add: (store, row) => transact(store, "readwrite", table => table.add(row)),
     save: (store, row) => transact(store, "readwrite", table => table.put(row)),
+    remove: (store, id) => transact(store, "readwrite", table => table.delete(id)),
     expenses: async () => (await transact("expenses", "readonly", table => table.getAll()))
       .sort((a,b) => b.date.localeCompare(a.date) || (b.savedAt || 0) - (a.savedAt || 0)),
     money: (amount) => "K" + amount.toLocaleString("en-ZM", {minimumFractionDigits:2, maximumFractionDigits:2})

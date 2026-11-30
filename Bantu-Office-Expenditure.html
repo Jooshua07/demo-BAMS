@@ -126,6 +126,15 @@
   .facts dt { color: var(--muted); font-size: 13px; }
   .facts dd { margin: 2px 0 0; font-weight: 600; }
   tr:target { background: #eef0e7; }
+  .expense-row { cursor:pointer; }
+  .expense-row:hover, .expense-row:focus-within, .expense-row.is-open { background:#e9eeef; }
+  .expense-row td { overflow-wrap:anywhere; }
+  .expense-toggle { font:inherit; }
+  .expense-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+  .receipt-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+  .receipt-actions span { overflow-wrap:anywhere; }
+  .expense-delete { color:#9b2633; }
+  .receipt-print-frame { position:fixed; top:0; left:-10000px; width:800px; height:900px; border:0; }
 </style>
 <link rel="stylesheet" href="office-forms.css">
 </head>
@@ -199,6 +208,14 @@
       </div>
     </form>
   </dialog>
+  <dialog id="delete-expense-dialog" aria-labelledby="delete-expense-heading">
+    <header><h2 id="delete-expense-heading">Delete expense?</h2></header>
+    <p id="delete-expense-description"></p>
+    <form method="dialog" class="expense-actions">
+      <button class="secondary-button" value="cancel" autofocus>Cancel</button>
+      <button class="primary-button" value="delete">Delete expense</button>
+    </form>
+  </dialog>
 </main>
 
 </div>
@@ -233,64 +250,181 @@
   document.querySelector("#renewals").hidden = !showRenewals;
   document.querySelector(showRenewals ? "#renewals-tab" : "#register-tab").setAttribute("aria-current", "page");
 
-  const activeUrls = [];
+  let openExpenseId;
+  let pendingDeleteId;
+  let printFrame;
+  const receiptUrls = new Map();
+  const deleteDialog = document.querySelector("#delete-expense-dialog");
   window.addEventListener("pagehide", event => {
-    if (!event.persisted) activeUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
+    if (!event.persisted) {
+      for (const url of receiptUrls.values()) URL.revokeObjectURL(url);
+      receiptUrls.clear();
+    }
   });
+  deleteDialog.addEventListener("close", async () => {
+    const id = pendingDeleteId;
+    pendingDeleteId = undefined;
+    if (deleteDialog.returnValue !== "delete" || !id) return;
+    try {
+      await officeDatabase.remove("expenses", id);
+      await refreshExpenses();
+      status.textContent = "Expense deleted.";
+    } catch (error) {
+      status.textContent = "Could not delete this expense. " + error.message;
+    }
+  });
+
+  function receiptFiles(row) {
+    return [
+      ...(row.asset ? [{name:row.filename,url:row.asset}] : []),
+      ...(row.attachments || []).map(file => ({name:file.name,file}))
+    ];
+  }
+
+  function receiptUrl(receipt) {
+    if (receipt.url) return receipt.url;
+    if (!receiptUrls.has(receipt.file)) receiptUrls.set(receipt.file,URL.createObjectURL(receipt.file));
+    return receiptUrls.get(receipt.file);
+  }
+
+  function closeExpenseActions(id) {
+    openExpenseId = undefined;
+    renderExpenses();
+    document.getElementById("expense-toggle-" + id)?.focus({preventScroll:true});
+  }
+
+  function printReceipt(receipt, id) {
+    const url = receiptUrl(receipt);
+    closeExpenseActions(id);
+    printFrame?.remove();
+    const frame = document.createElement("iframe");
+    frame.className = "receipt-print-frame";
+    frame.title = "Print " + receipt.name;
+    frame.tabIndex = -1;
+    frame.setAttribute("aria-hidden","true");
+    frame.addEventListener("load", () => {
+      try {
+        const viewer = frame.contentWindow;
+        viewer.addEventListener("afterprint", () => frame.remove(), {once:true});
+        viewer.focus();
+        viewer.print();
+      } catch {
+        frame.remove();
+        const direct = document.createElement("a");
+        direct.href = url;
+        direct.target = "_blank";
+        direct.rel = "noopener";
+        direct.textContent = "Open receipt to print";
+        status.replaceChildren("Print preview could not open. ",direct);
+      }
+    },{once:true});
+    frame.src = url;
+    printFrame = frame;
+    document.body.append(frame);
+  }
+
+  function actionButton(label, onClick, className = "secondary-button") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  async function attachReceipt(row, button) {
+    button.disabled = true;
+    try {
+      const source = query.get("source");
+      const item = source ? await officeDatabase.get("inbox", source) : null;
+      const file = await officeDatabase.attachment(item);
+      if (!file) throw new Error("No receipt is available in Inbox.");
+      const names = [row.receipt, incoming].filter(Boolean);
+      const attachments = [...(row.attachments || [])];
+      if (!attachments.some(other => other.name === file.name)) attachments.push(file);
+      await officeDatabase.finishInbox("expenses", {...row, receipt:[...new Set(names)].join(" · "), attachments}, source, true);
+      openExpenseId = undefined;
+      await refreshExpenses();
+      status.textContent = "Receipt linked to " + row.description + ".";
+    } catch (error) {
+      status.textContent = "Could not link this receipt. " + error.message;
+      button.disabled = false;
+    }
+  }
+
+  function showExpenseActions(row, receipts) {
+    const detail = tbody.insertRow();
+    detail.id = "expense-actions-" + row.id;
+    const cell = detail.insertCell();
+    cell.colSpan = 5;
+    const actions = document.createElement("div");
+
+    actions.className = "expense-actions";
+    for (const receipt of receipts) {
+      const group = document.createElement("div");
+      group.className = "receipt-actions";
+      if (receipts.length > 1) {
+        const name = document.createElement("span");
+        name.textContent = receipt.name;
+        group.append(name);
+      }
+      const download = document.createElement("a");
+      download.className = "secondary-button";
+      download.href = receiptUrl(receipt);
+      download.download = receipt.name;
+      download.textContent = "Download";
+      download.addEventListener("click", () => {
+        setTimeout(() => { if (openExpenseId === row.id) closeExpenseActions(row.id); },0);
+      });
+      group.append(download, actionButton("Print", () => printReceipt(receipt,row.id)));
+      actions.append(group);
+    }
+    if (attach && incoming) actions.append(actionButton("Attach here", event => attachReceipt(row,event.currentTarget)));
+    actions.append(actionButton("Delete", () => {
+      closeExpenseActions(row.id);
+      pendingDeleteId = row.id;
+      deleteDialog.returnValue = "";
+      document.querySelector("#delete-expense-description").textContent =
+        row.description + " · " + row.date + " · " + money(row.amount) + ". This removes the expense from this browser.";
+      deleteDialog.showModal();
+    },"secondary-button expense-delete"));
+    cell.append(actions);
+  }
+
   function renderExpenses() {
-    activeUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
     tbody.replaceChildren();
     const visible = rows.filter((row) => filter === "All" ||
       (row.area === filter && (filter !== "Project" || !selectedProject || row.project === selectedProject)));
+    if (!visible.some(row => row.id === openExpenseId)) openExpenseId = undefined;
     filterButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.area === filter)));
     document.querySelector("#total").textContent = money(visible.reduce((sum, row) => sum + row.amount, 0));
     for (const row of visible) {
       const tr = tbody.insertRow();
-      for (const value of [row.date, row.description, row.project ? projectNames[row.project] : "Office", row.receipt || "—", money(row.amount)]) {
-        tr.insertCell().textContent = value;
-      }
-      tr.lastElementChild.className = "money";
-      if (row.asset) {
-        const link = document.createElement("a");
-        link.className = "text-button";
-        link.href = row.asset;
-        link.download = row.filename;
-        link.textContent = row.filename;
-        tr.cells[3].append(link);
-      }
-      for (const file of row.attachments || []) {
-        const link = document.createElement("a");
-        link.className = "text-button";
-        link.href = URL.createObjectURL(file);
-        activeUrls.push(link.href);
-        link.download = file.name;
-        link.textContent = "Download " + file.name;
-        tr.cells[3].append(document.createElement("br"), link);
-      }
-      if (attach && incoming) {
-        const button = document.createElement("button");
-        button.className = "text-button";
-        button.type = "button";
-        button.textContent = "Attach here";
-        button.addEventListener("click", async () => {
-          button.disabled = true;
-          try {
-            const source = query.get("source");
-            const item = source ? await officeDatabase.get("inbox", source) : null;
-            const names = [row.receipt, incoming].filter(Boolean);
-            const attachments = [...(row.attachments || [])];
-            const file = await officeDatabase.attachment(item);
-            if (file && !attachments.some(other => other.name === file.name)) attachments.push(file);
-            await officeDatabase.finishInbox("expenses", {...row, receipt:[...new Set(names)].join(" · "), attachments}, source, true);
-            await refreshExpenses();
-            status.textContent = "Receipt linked to " + row.description + ".";
-          } catch (error) {
-            status.textContent = "Could not link this receipt. " + error.message;
-            button.disabled = false;
-          }
-        });
-        tr.cells[3].append(" ", button);
-      }
+      const receipts = receiptFiles(row);
+      const expanded = openExpenseId === row.id;
+      const activate = () => {
+        if (expanded) {
+          closeExpenseActions(row.id);
+        } else {
+          openExpenseId = row.id;
+          renderExpenses();
+          document.getElementById("expense-toggle-" + row.id)?.focus({preventScroll:true});
+        }
+      };
+      tr.className = expanded ? "expense-row is-open" : "expense-row";
+      tr.addEventListener("click", event => { if (!event.target.closest("button,a")) activate(); });
+      tr.insertCell().textContent = row.date;
+      const toggle = actionButton(row.description, activate, "text-button expense-toggle");
+      toggle.id = "expense-toggle-" + row.id;
+      toggle.setAttribute("aria-expanded", String(expanded));
+      if (expanded) toggle.setAttribute("aria-controls", "expense-actions-" + row.id);
+      tr.insertCell().append(toggle);
+      tr.insertCell().textContent = row.project ? projectNames[row.project] : "Office";
+      tr.insertCell().textContent = [...new Set(receipts.map(receipt => receipt.name))].join(" · ") || row.receipt || "—";
+      const amount = tr.insertCell();
+      amount.textContent = money(row.amount);
+      amount.className = "money";
+      if (expanded) showExpenseActions(row,receipts);
     }
     if (!visible.length) {
       const empty = tbody.insertRow().insertCell();
@@ -326,6 +460,7 @@
   document.querySelectorAll(".renewal-expense").forEach((button) => button.addEventListener("click", () => openExpense(button.dataset.item)));
   filterButtons.forEach((button) => button.addEventListener("click", () => {
     filter = button.dataset.area;
+    openExpenseId = undefined;
     status.textContent = "";
     renderExpenses();
   }));
