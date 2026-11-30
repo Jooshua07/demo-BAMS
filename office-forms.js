@@ -1,4 +1,20 @@
 (() => {
+  for (const select of document.querySelectorAll('dialog select[name="project"]')) {
+    const wrapper = document.createElement("span");
+    wrapper.className = "project-picker";
+    const text = document.createElement("span");
+    text.setAttribute("aria-hidden", "true");
+    select.before(wrapper);
+    wrapper.append(text, select);
+    const showName = () => { text.textContent = select.selectedOptions[0]?.textContent || "Choose a project"; };
+    select.addEventListener("change", showName);
+    select.form.addEventListener("reset", () => queueMicrotask(showName));
+    const dialog = select.closest("dialog");
+    new MutationObserver(showName).observe(dialog, {attributes:true, attributeFilter:["open"]});
+    new MutationObserver(showName).observe(select, {childList:true});
+    showName();
+  }
+
   for (const zone of document.querySelectorAll("[data-upload-zone]")) {
     const input = zone.querySelector('input[type="file"]');
     const label = zone.querySelector("[data-file-name]");

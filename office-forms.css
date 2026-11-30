@@ -1,44 +1,85 @@
 dialog:modal {
-  max-height: min(90vh, 850px);
+  max-height: calc(100dvh - 20px);
   box-shadow: 0 22px 70px #10284233;
-}
-dialog.wide-form {
-  width: min(900px, calc(100% - 32px));
+  padding: clamp(12px, 2vw, 20px);
   overflow: auto;
 }
+dialog.wide-form { width: min(900px, calc(100% - 24px)); }
+dialog:has(#project-form) { width: min(660px, calc(100% - 24px)); }
+dialog header { align-items: center; margin-bottom: 10px; }
+dialog header h2 { margin: 0; }
 .split-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 14px;
   align-items: start;
 }
-.split-form .form-details {
-  max-height: min(65vh, 610px);
-  overflow: auto;
-  padding: 3px 9px 4px 3px;
+dialog .fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px 10px;
+  min-width: 0;
 }
+dialog .fields label { min-width: 0; display: grid; gap: 3px; font-size: 13px; }
+dialog .fields > :is(p,button),
+dialog .fields > label:has([name="name"],[name="client"],[name="title"],[name="description"],[name="project"],[name="notes"],[name="note"]) {
+  grid-column: 1 / -1;
+}
+dialog .fields p { margin: 0; overflow-wrap: anywhere; }
+dialog .fields p:empty { display: none; }
+dialog :is(input,select,textarea) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+}
+dialog textarea { min-height: 40px; resize: none; field-sizing: content; max-height: 58px; }
+dialog [type="submit"], dialog .solid, dialog .primary-button { padding: 6px 10px; }
+.project-picker {
+  position: relative;
+  display: block;
+  border: 1px solid #c9cfd1;
+  border-radius: 6px;
+  background: white;
+  padding: 6px 28px 6px 8px;
+  min-width: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.project-picker::after { content: "▾"; position: absolute; right: 9px; top: 6px; pointer-events: none; }
+.project-picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.project-picker:focus-within { outline: 2px solid #597b9c; outline-offset: 2px; }
 .upload-zone {
   display: grid;
-  gap: 10px;
+  gap: 6px;
   align-content: center;
   justify-items: start;
-  padding: 22px;
-  min-height: 240px;
+  min-width: 0;
+  padding: 13px;
+  min-height: 128px;
   border: 1px dashed #98a9b4;
   border-radius: 12px;
   background: #f3f4ef;
   overflow-wrap: anywhere;
 }
-.upload-zone[data-dragging] { background: #e4edf2; outline: 2px solid #597b9c; }
-.upload-zone input { width: 100%; }
+.upload-zone[data-dragging], .upload-zone[data-drag] { background: #e4edf2; outline: 2px solid #597b9c; }
+.upload-zone [data-file-name]:empty, .upload-zone #picked:empty { display: none; }
+.upload-zone input { padding: 3px; }
 .project-row { cursor: pointer; }
 .project-row:hover, .project-row:focus-within { background: #e9eeef; }
 .project-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.split:has(#document-detail[hidden]), .split:has(#selection[hidden]), .split-form:has(.upload-zone[hidden]) { grid-template-columns: minmax(0,1fr); }
 @media (max-width: 680px) {
-  .split-form { grid-template-columns: minmax(0, 1fr); }
-  .split-form .form-details { max-height: none; overflow: visible; }
-  .upload-zone { min-height: 145px; }
+  .split-form { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .upload-zone { min-height: 0; padding: 8px; font-size: 13px; }
 }
-
-.upload-zone[data-drag] { background: #e4edf2; outline: 2px solid #597b9c; }
-#project-form textarea { width: 100%; padding: 8px; font: inherit; border: 1px solid #c9cfd1; border-radius: 6px; }
+@media (max-height: 650px) {
+  dialog:modal { padding: 10px; }
+  dialog header { margin-bottom: 6px; }
+  dialog .fields { gap: 5px 8px; }
+  dialog :is(input,select,textarea) { padding-block: 4px; }
+}
+@media print {
+  .workspace:has(#record-detail:not([hidden])) > :not(#record-detail) { display: none; }
+}

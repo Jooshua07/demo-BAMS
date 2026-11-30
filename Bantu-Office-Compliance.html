@@ -212,7 +212,7 @@ let records = [];
 const statuses = {Overdue:"urgent","Due Soon":"soon",Current:"good"};
 const status = item => officeDatabase.complianceStatus(item.due);
 let filter = "All";
-let selected = records.find(item => item.id === params.get("record")) || records[0];
+let selected;
 let editing;
 const form = el("#record-form");
 const fields = form.elements;
@@ -225,7 +225,7 @@ const filters = ["All", ...Object.keys(statuses)].map(label => {
 });
 function render() {
   const visible = records.filter(item => filter === "All" || status(item) === filter).sort((a,b) => a.due.localeCompare(b.due));
-  if (!visible.includes(selected)) selected = visible[0];
+  if (!visible.includes(selected)) selected = undefined;
   filters.forEach(button => button.setAttribute("aria-pressed", String(button.textContent === filter)));
   const table = el("#register");
   table.replaceChildren();
@@ -257,7 +257,10 @@ function render() {
   if (attachment) {
     const download = action("Download", attachment);
     download.download = selected.filename || selected.file?.name || selected.title;
-    el("#actions").append(download);
+    const print = make("button","Print","quiet");
+    print.type = "button";
+    print.onclick = () => window.print();
+    el("#actions").append(download,print);
   }
   if (selected.doc) el("#actions").append(action("Open in Documents",url("Documents",{doc:selected.doc})));
 }
@@ -286,8 +289,9 @@ form.onsubmit = async event => {
     if (file) Object.assign(item,{file,mime:file.type,doc:"",asset:"",filename:file.name});
     await officeDatabase.save("compliance", item);
     if (object) URL.revokeObjectURL(object);
-    selected = item.file ? {...item,object:URL.createObjectURL(item.file)} : item;
-    records = [...records.filter(record => record.id !== item.id), selected];
+    const saved = item.file ? {...item,object:URL.createObjectURL(item.file)} : item;
+    if (editing && selected?.id === item.id) selected = saved;
+    records = [...records.filter(record => record.id !== item.id), saved];
     filter = "All";
     el("#record-dialog").close();
     el("#message").textContent = "Compliance record saved.";
@@ -302,7 +306,7 @@ form.onsubmit = async event => {
   try {
     const saved = await officeDatabase.list("compliance");
     records = saved.map(item => item.file ? {...item,object:URL.createObjectURL(item.file)} : item);
-    selected = records.find(item => item.id === params.get("record")) || records[0];
+    selected = records.find(item => item.id === params.get("record"));
   } catch (error) {
     el("#message").textContent = "Could not load compliance records. " + error.message;
   }

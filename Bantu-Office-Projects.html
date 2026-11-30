@@ -374,7 +374,7 @@
     document.querySelector("#project-subtitle").textContent = "Project File · " + project.client;
     document.querySelector("#project-back").href = projectsName + (project.status === "Completed" ? "?view=history" : "");
     document.querySelector("#project-expenses").href = expensesName + "?project=" + id;
-    document.querySelector("#project-record").href = expensesName + "?project=" + id + "&new=1";
+    document.querySelector("#project-record").href = expensesName + "?" + new URLSearchParams({project:id,new:"1",from:"project"});
     renderLedger();
     window.addEventListener("pageshow", event => { if (event.persisted) renderLedger(); });
     const facts = document.querySelector("#project-facts");

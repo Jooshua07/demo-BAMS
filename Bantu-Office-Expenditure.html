@@ -208,6 +208,7 @@
   const query = new URLSearchParams(location.search);
   const showRenewals = query.get("view") === "renewals";
   let projectNames = {};
+  let projects = [];
   let selectedProject = "";
   let rows = [];
   const money = officeDatabase.money;
@@ -306,13 +307,15 @@
     fields.project.required = isProject;
   }
 
-  function openExpense(description = "") {
+  function openExpense(description = "", projectHint = "", direct = false) {
     form.reset();
     formError.textContent = "";
     fields.description.value = description;
-    if (selectedProject && (!description || incoming)) {
+    const eligible = officeDatabase.filingProjects(projects, direct ? projectHint : "");
+    officeDatabase.projectOptions(fields.project, eligible);
+    if (projectHint) {
       fields.area.value = "Project";
-      fields.project.value = selectedProject;
+      fields.project.value = eligible.some(project => project.id === projectHint) ? projectHint : "";
     }
     showProjectField();
     dialogForm.showModal();
@@ -338,7 +341,7 @@
     const amount = fields.amount.valueAsNumber;
     const area = fields.area.value;
     const project = area === "Project" ? fields.project.value : "";
-    if (!description || !Number.isFinite(amount) || amount <= 0 || (area === "Project" && !Object.hasOwn(projectNames, project))) {
+    if (!description || !Number.isFinite(amount) || amount <= 0 || (area === "Project" && (!project || !Array.from(fields.project.options).some(option => option.value === project)))) {
       formError.textContent = "Enter a description, positive amount and the applicable project.";
       return;
     }
@@ -371,13 +374,16 @@
   });
   async function startRegister() {
     try {
-      const projects = await officeDatabase.projects();
+      projects = await officeDatabase.projects();
       projectNames = Object.fromEntries(projects.map(project => [project.id,project.name]));
       selectedProject = Object.hasOwn(projectNames, query.get("project")) ? query.get("project") : "";
       filter = selectedProject ? "Project" : "All";
-      officeDatabase.projectOptions(fields.project, projects);
+      officeDatabase.projectOptions(fields.project, officeDatabase.filingProjects(projects));
       await refreshExpenses();
-      if (query.has("new")) openExpense(query.get("description") || "");
+      if (query.has("new")) {
+        const direct = query.get("from") === "project" && !incoming;
+        openExpense(query.get("description") || "", selectedProject, direct);
+      }
     } catch (error) {
       status.textContent = "Could not load expenses. " + error.message;
     }

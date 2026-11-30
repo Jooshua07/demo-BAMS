@@ -40,15 +40,15 @@
   main { width: 100%; max-width: 1640px; padding: clamp(24px, 3vw, 52px); }
   .page-header {
     width: 100%;
-    margin: 0 0 24px;
-    padding: clamp(24px, 3.4vw, 52px);
+    margin: 0 0 18px;
+    padding: clamp(16px, 2.5vw, 36px);
     border-radius: 14px;
     background: var(--navy);
     color: #fff;
   }
   h1, h2, p { margin: 0; }
-  h1 { font-size: clamp(40px, 4.3vw, 68px); line-height: 1.04; font-weight: 650; letter-spacing: -.055em; }
-  .page-header p { color: #e0e9f2; margin-top: 14px; }
+  h1 { font-size: clamp(34px, 4vw, 56px); line-height: 1.04; font-weight: 650; letter-spacing: -.055em; }
+  .page-header p { color: #e0e9f2; margin-top: 8px; }
   .dashboard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 28%); gap: clamp(20px, 2.5vw, 38px); align-items: start; }
   .primary, .right-rail { display: grid; gap: 24px; min-width: 0; }
   .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -219,7 +219,7 @@ const preview = officeFiles.preview;
 
 let queue = [];
 let following = false;
-let selected = queue[0];
+let selected;
 let file;
 const upload = el("#upload");
 const picker = el("#picker");
@@ -233,12 +233,13 @@ function render() {
   el("#review").setAttribute("aria-pressed", String(!following));
   el("#follow").setAttribute("aria-pressed", String(following));
   el("#queue-label").textContent = (following ? "Follow-up" : "Needs Review") + " · " + visible.length;
-  if (!visible.includes(selected)) selected = visible[0];
+  if (!visible.includes(selected)) selected = undefined;
   el("#queue").replaceChildren(...visible.map(item => row(item.title, item.date + (item.note ? " · " + item.note : ""), item === selected, () => {
     selected = item;
     render();
+    if (matchMedia("(max-width: 900px)").matches) el("#selection").scrollIntoView({block:"start"});
   })));
-  if (!selected) el("#queue").append(make("li", "No files in this view.", "state"));
+  if (!visible.length) el("#queue").append(make("li", "No files in this view.", "state"));
   el("#selection").hidden = !selected;
   if (!selected) return;
   const item = selected;
@@ -293,8 +294,8 @@ addForm.onsubmit = async (event) => {
     const entry = {id:officeDatabase.newId(), title:file.name, date:new Date().toLocaleDateString("en-CA", {timeZone:"Africa/Lusaka"}),
       note:addForm.elements.note.value.trim(), file, mime:file.type, savedAt:Date.now()};
     await officeDatabase.add("inbox", entry);
-    selected = {...entry, object:URL.createObjectURL(entry.file)};
-    queue.unshift(selected);
+    queue.unshift({...entry, object:URL.createObjectURL(entry.file)});
+    selected = undefined;
     following = false;
     upload.close();
     el("#queue-status").textContent = "File saved to Inbox.";
@@ -310,7 +311,6 @@ async function startInbox() {
     const saved = (await officeDatabase.list("inbox")).sort((a,b) => b.date.localeCompare(a.date) || (b.savedAt || 0) - (a.savedAt || 0));
     queue = saved.filter(item => !item.processed).map(item =>
       item.file ? {...item, object:URL.createObjectURL(item.file)} : item);
-    selected = queue[0];
   } catch (error) {
     el("#queue-status").textContent = "Could not load saved files. " + error.message;
   }

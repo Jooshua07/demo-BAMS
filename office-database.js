@@ -95,6 +95,9 @@
       return days < 0 ? "Overdue" : days <= 30 ? "Due Soon" : "Current";
     },
     projects: async () => (await transact("projects", "readonly", table => table.getAll())).sort((a,b) => a.name.localeCompare(b.name)),
+    filingProjects(projects, origin = "") {
+      return projects.filter(project => project.status === "Active" || project.id === origin);
+    },
     projectOptions(select, projects) {
       const first = select.options[0];
       const value = select.value;

@@ -230,10 +230,7 @@ const preview = officeFiles.preview;
 let records = [];
 const form = el("#file-form");
 const fields = form.elements;
-const filedType = params.get("type") || "Correspondence";
-if (params.has("title")) records.unshift({id:"preview-filed", title:params.get("title"), project:params.get("project"), type:filedType,
-  date:params.get("date") || "", source:params.get("source") || "", temporary:true});
-let selected = records.find(item => item.id === (params.has("title") ? "preview-filed" : params.get("doc"))) || records[0];
+let selected;
 const render = () => {
   const words = el("#search").value.trim().toLowerCase();
   const project = el("#project-filter").value;
@@ -242,12 +239,16 @@ const render = () => {
   const to = el("#to").value;
   const visible = records.filter(item => [item.title, item.party, item.ref, projectName(item.project)].join(" ").toLowerCase().includes(words)
     && (project === "all" || item.project === project) && (!kind || item.type === kind) && (!from || item.date >= from) && (!to || item.date <= to));
-  if (!visible.includes(selected)) selected = visible[0];
+  if (!visible.includes(selected)) selected = undefined;
   el("#count").textContent = String(visible.length);
   el("#document-list").replaceChildren(...visible.map(item => row(item.title,
     [item.type, item.date, projectName(item.project), item.party, item.ref].filter(Boolean).join(" · "), item === selected,
-    () => { selected = item; render(); })));
-  if (!selected) el("#document-list").append(make("li", "No matching documents.", "state"));
+    () => {
+      selected = item;
+      render();
+      if (matchMedia("(max-width: 900px)").matches) el("#document-detail").scrollIntoView({block:"start"});
+    })));
+  if (!visible.length) el("#document-list").append(make("li", "No matching documents.", "state"));
   el("#document-detail").hidden = !selected;
   if (!selected) return;
   el("#document-title").textContent = selected.title;
@@ -261,9 +262,7 @@ const render = () => {
   print.onclick = () => window.print();
   el("#document-actions").replaceChildren(...(download ? [download,print] : []));
   if (selected.project) {
-    const fields = {project:selected.project};
-    if (selected.temporary) Object.assign(fields, {filed:selected.title, type:selected.type, date:selected.date, source:selected.source || ""});
-    el("#document-actions").append(action("Open Project File", url("Projects", fields)));
+    el("#document-actions").append(action("Open Project File", url("Projects", {project:selected.project})));
   }
   if (selected.compliance) el("#document-actions").append(action("Open Compliance Record", url("Compliance", {record:selected.compliance})));
 };
@@ -275,6 +274,7 @@ function openFile(inbox = "") {
   fields.attachment.required = !inbox;
   if (inbox) {
     fields.project.value = params.get("project") || "";
+    if (fields.project.selectedIndex < 0) el("#source").textContent += " · Choose an active project or General Office.";
     if (params.get("type")) fields.type.value = params.get("type");
     fields.date.value = params.get("date") || "";
   }
@@ -286,6 +286,10 @@ form.onsubmit = async (event) => {
   event.preventDefault();
   const submit = form.querySelector("button");
   if (submit.disabled) return;
+  if (fields.project.selectedIndex < 0) {
+    el("#source").textContent = "Choose an active project or General Office.";
+    return;
+  }
   submit.disabled = true;
   try {
   const source = params.get("source") || "";
@@ -299,8 +303,7 @@ form.onsubmit = async (event) => {
     project:fields.project.value, party:fields.party.value.trim(), ref:fields.ref.value.trim(), source,
     ...(file ? {file, mime:file.type, filename:file.name} : {})};
   await officeDatabase.finishInbox("documents", entry, params.has("file") ? source : null);
-  selected = file ? {...entry, object:URL.createObjectURL(file)} : entry;
-  records.unshift(selected);
+  records.unshift(file ? {...entry, object:URL.createObjectURL(file)} : entry);
   el("#search").value = el("#type-filter").value = el("#from").value = el("#to").value = "";
   el("#project-filter").value = "all";
   el("#file-dialog").close();
@@ -323,11 +326,11 @@ async function startDocuments() {
     const general = filter.options[1];
     officeDatabase.projectOptions(filter, projects);
     filter.add(general,1);
-    officeDatabase.projectOptions(fields.project, projects);
+    officeDatabase.projectOptions(fields.project, officeDatabase.filingProjects(projects));
     officeDatabase.documentTypes(fields.type);
     officeDatabase.documentTypes(el("#type-filter"));
     records = [...saved.map(item => item.file ? {...item, object:URL.createObjectURL(item.file)} : item), ...records];
-    selected = records.find(item => item.id === (params.has("title") ? "preview-filed" : params.get("doc"))) || records[0];
+    selected = records.find(item => item.id === params.get("doc"));
   } catch (error) {
 
     el("#file-status").hidden = false;
