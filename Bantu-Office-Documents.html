@@ -175,8 +175,10 @@
   </div>
   <p class="state no-print" id="file-status" role="status" hidden></p>
   <div class="split">
-    <section class="panel no-print"><div class="panel-head"><h2 id="document-list-heading">Filed Documents</h2><span class="detail" id="count"></span></div><ul class="list" id="document-list"></ul></section>
-    <section class="panel" id="document-detail" hidden><h2 id="document-title"></h2><p class="state" id="document-facts"></p>
+    <section class="panel no-print" id="document-list-panel"><div class="panel-head"><h2 id="document-list-heading">Filed Documents</h2><span class="detail" id="count"></span></div><ul class="list" id="document-list"></ul></section>
+    <section class="panel" id="document-detail" hidden>
+      <button class="quiet no-print" id="document-back" type="button" hidden>← Back to list</button>
+      <h2 id="document-title"></h2><p class="state" id="document-facts"></p>
       <div class="preview" id="document-preview"></div>
       <div class="buttons" id="document-actions"></div>
     </section>
@@ -245,6 +247,16 @@ const pendingView = params.get("view") === "pending";
 el(pendingView ? "#pending-tab" : "#filed-tab").setAttribute("aria-current","page");
 el("#document-filters").hidden = pendingView;
 el("#document-list-heading").textContent = pendingView ? "Pending" : "Filed Documents";
+const phoneLayout = matchMedia("screen and (max-width: 680px)");
+const documentBack = el("#document-back");
+documentBack.hidden = !phoneLayout.matches;
+phoneLayout.addEventListener("change", event => { documentBack.hidden = !event.matches; });
+documentBack.addEventListener("click", () => {
+  const previousId = selected?.id;
+  selected = undefined;
+  render();
+  document.getElementById("preview-row-" + previousId)?.focus();
+});
 const form = el("#file-form");
 const fields = form.elements;
 let selected;
@@ -265,7 +277,10 @@ const render = () => {
     () => {
       selected = selected === item ? undefined : item;
       render();
-      if (selected && matchMedia("(max-width: 900px)").matches) el("#document-detail").scrollIntoView({block:"start"});
+      if (selected && matchMedia("(max-width: 900px)").matches) {
+        el("#document-detail").scrollIntoView({block:"start"});
+        if (phoneLayout.matches) documentBack.focus({preventScroll:true});
+      }
     })));
   if (!visible.length) el("#document-list").append(make("li", pendingView ? "No pending items." : "No matching documents.", "state"));
   el("#document-detail").hidden = !selected;

@@ -1,5 +1,5 @@
 const cachePrefix = "bams-demo-";
-const cacheName = cachePrefix + "v11";
+const cacheName = cachePrefix + "v12";
 const scope = self.registration.scope;
 const appFiles = [
   "./",

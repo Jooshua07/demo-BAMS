@@ -115,6 +115,84 @@ dialog [type="submit"], dialog .solid, dialog .primary-button { padding: 6px 10p
   dialog .fields { gap: 5px 8px; }
   dialog :is(input,select,textarea) { padding-block: 4px; }
 }
+@media screen and (max-width: 680px) {
+  #file-dialog:modal,
+  #expense-dialog:modal,
+  #receipt-dialog:modal {
+    padding: 12px;
+    max-height: calc(100dvh - 16px);
+  }
+  :is(#file-form, #expense-form, #receipt-form) .fields,
+  #receipt-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  :is(#file-form, #expense-form, #receipt-form) :is(input, select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  :is(#file-form, #expense-form) .project-picker {
+    min-height: 44px;
+    display: grid;
+    align-items: center;
+    padding-block: 9px;
+    font-size: 16px;
+  }
+  :is(#file-form, #expense-form, #receipt-form) input[type="file"]::file-selector-button {
+    min-height: 36px;
+    margin-inline-end: 8px;
+  }
+  :is(#file-dialog, #expense-dialog, #receipt-dialog) :is(.close, .solid, .primary-button),
+  :is(#file-button, #record, #document-back, #document-actions > *, #filed-tab, #pending-tab) {
+    min-height: 44px;
+  }
+  #document-filters {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #document-filters label:first-child { grid-column: 1 / -1; }
+  #document-filters label { min-width: 0; }
+  #document-filters :is(input, select),
+  #register-period :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .split:has(#document-detail:not([hidden])) #document-list-panel { display: none; }
+  #document-back { margin-bottom: 12px; }
+  #document-list .row > span { min-width: 0; overflow-wrap: anywhere; }
+  #document-detail { min-width: 0; overflow-wrap: anywhere; }
+  #document-preview { padding: 8px; }
+  #document-preview iframe { height: min(58dvh, 430px); }
+  #document-actions > a { display: inline-flex; align-items: center; max-width: 100%; }
+  #register { min-width: 0; padding-inline: 12px; }
+  #register-period label { min-width: 0; max-width: 100%; }
+  #register-period :is(button, select) { min-height: 44px; }
+  .expense-register-table,
+  .expense-register-table tbody { display: block; }
+  .expense-register-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .expense-register-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    border-bottom: 1px solid var(--line);
+    padding-block: 8px;
+  }
+  .expense-register-table td { padding: 3px 4px; border: 0; min-width: 0; }
+  .expense-register-table td[colspan] { grid-column: 1 / -1; }
+  .expense-register-table .expense-row td:nth-child(1) { grid-area: 2 / 1; }
+  .expense-register-table .expense-row td:nth-child(2) { grid-area: 1 / 1; }
+  .expense-register-table .expense-row td:nth-child(3) { grid-area: 3 / 1 / 4 / -1; }
+  .expense-register-table .expense-row td:nth-child(4) { grid-area: 4 / 1 / 5 / -1; }
+  .expense-register-table .expense-row td:nth-child(5) { grid-area: 5 / 1 / 6 / -1; }
+  .expense-register-table .expense-row td:nth-child(6) { grid-area: 1 / 2; font-weight: 650; }
+  .expense-register-table .expense-toggle { min-height: 44px; overflow-wrap: anywhere; }
+}
 @media print {
   .workspace:has(#record-detail:not([hidden])) > :not(#record-detail) { display: none; }
 }
