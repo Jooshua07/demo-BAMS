@@ -1,5 +1,5 @@
 const cachePrefix = "bams-demo-";
-const cacheName = cachePrefix + "v1";
+const cacheName = cachePrefix + "v11";
 const scope = self.registration.scope;
 const appFiles = [
   "./",
@@ -10,9 +10,21 @@ const appFiles = [
   "Bantu-Office-Compliance.html",
   "Bantu-Office-Expenditure.html",
   "Bantu-Office-Projects.html",
+  "Bantu-Office-Settings.html",
+  "Bantu-Office-Reminders.html",
+  "office-dates.js",
   "office-database.js",
+  "office-shell.js",
+  "office-shell.css",
+  "office-reminders.js",
   "office-files.js",
+  "office-expense-periods.js",
+  "office-project-paperwork.js",
+  "vendor/pdf-lib-1.17.1.min.js",
+  "seed-files/Mulala_Site_Accommodation_Demo.svg",
   "office-forms.css",
+  "office-home-blue.css",
+  "office-home-blue.js",
   "office-forms.js",
   "office-seed.js",
   "office-pwa.js",

@@ -139,6 +139,7 @@
   }
 </style>
 <link rel="stylesheet" href="office-forms.css">
+<link rel="stylesheet" href="office-shell.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#123253">
 <link rel="apple-touch-icon" href="bams-icon-192.png">
@@ -151,7 +152,6 @@
     <nav aria-label="Main navigation">
       <p class="nav-heading">Office Operations</p>
       <a class="nav-item" href="Bantu-Office-Home.html">Office Home</a>
-      <a class="nav-item" href="Bantu-Office-Inbox.html">Inbox</a>
       <a class="nav-item" href="Bantu-Office-Expenditure.html">Expenditure</a>
       <a class="nav-item" href="Bantu-Office-Documents.html">Documents</a>
       <p class="nav-heading">Registers</p>
@@ -181,7 +181,9 @@
 </dialog>
 </main></div>
 <script src="office-seed.js"></script>
+<script src="office-dates.js"></script>
 <script src="office-database.js"></script>
+<script src="office-shell.js"></script>
 <script src="office-files.js"></script>
 <script>
 const el = (selector) => document.querySelector(selector);
@@ -202,14 +204,14 @@ function action(label, target, classes = "quiet") {
 const preview = officeFiles.preview;
 
 let records = [];
-const statuses = {Overdue:"urgent","Due Soon":"soon",Current:"good"};
+const statuses = {Overdue:"urgent","Due Today":"soon","Due Soon":"soon",Valid:"good","No expiry date":"neutral"};
 const status = item => officeDatabase.complianceStatus(item.due);
-let filter = "All";
+let filter = {overdue:"Overdue",renewals:"Upcoming Renewals"}[params.get("status")] || "All";
 let selected;
 let editing;
 const form = el("#record-form");
 const fields = form.elements;
-const filters = ["All", ...Object.keys(statuses)].map(label => {
+const filters = ["All", "Overdue", "Upcoming Renewals", "Due Today", "Due Soon", "Valid", "No expiry date"].map(label => {
   const button = make("button",label,"quiet");
   button.type = "button";
   button.onclick = () => { filter = label; render(); };
@@ -217,7 +219,7 @@ const filters = ["All", ...Object.keys(statuses)].map(label => {
   return button;
 });
 function render() {
-  const visible = records.filter(item => filter === "All" || status(item) === filter).sort((a,b) => a.due.localeCompare(b.due));
+  const visible = records.filter(item => filter === "All" || status(item) === filter || (filter === "Upcoming Renewals" && ["Due Today","Due Soon"].includes(status(item)))).sort((a,b) => (a.due || "9999").localeCompare(b.due || "9999"));
   if (!visible.includes(selected)) selected = undefined;
   filters.forEach(button => button.setAttribute("aria-pressed", String(button.textContent === filter)));
   const table = el("#register");
@@ -247,7 +249,7 @@ function render() {
     return;
   }
   el("#record-title").textContent = selected.title;
-  el("#facts").textContent = [selected.party,selected.ref,"Renewal due " + selected.due].filter(Boolean).join(" · ");
+  el("#facts").textContent = [selected.party,selected.ref,selected.due ? "Renewal due " + officeDates.format(selected.due) + " · " + officeDates.relative(selected.due) : "No expiry date"].filter(Boolean).join(" · ");
   preview(el("#certificate"), selected);
   const renew = make("button","Record Renewal","solid");
   renew.type = "button";

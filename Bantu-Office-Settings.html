@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · BAMS</title>
+
+<link rel="stylesheet" href="office-forms.css">
+<link rel="stylesheet" href="office-shell.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#123253">
+<link rel="apple-touch-icon" href="bams-icon-192.png">
+<script src="office-pwa.js" defer></script>
+</head>
+<body class="office-standalone">
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark"><img src="bantu-emblem.png" width="30" height="30" alt=""></span><div><strong>BAMS Demo</strong><small>Bantu Ventures Ltd</small></div></div>
+    <nav aria-label="Main navigation">
+      <p class="nav-heading">Office Operations</p>
+      <a class="nav-item" href="Bantu-Office-Home.html">Office Home</a>
+      <a class="nav-item" href="Bantu-Office-Expenditure.html">Expenditure</a>
+      <a class="nav-item" href="Bantu-Office-Documents.html">Documents</a>
+      <p class="nav-heading">Registers</p>
+      <a class="nav-item" href="Bantu-Office-Projects.html">Projects</a>
+      <a class="nav-item" href="Bantu-Office-Compliance.html">Compliance</a>
+    </nav>
+  </aside>
+  <main>
+    <header class="page-header"><h1>Settings</h1><p>Preferences for this browser.</p></header>
+    <section class="panel office-settings">
+      <div class="panel-head"><h2>Display</h2></div>
+      <form class="office-preferences">
+        <label>Office Home layout<select name="layout"><option value="blue">Administration</option><option value="classic">Classic</option></select></label>
+        <label>Desktop sidebar<select name="sidebar"><option value="expanded">Expanded</option><option value="collapsed">Collapsed</option></select></label>
+        <button class="office-primary-action" type="submit">Save Preferences</button>
+        <p role="status"></p>
+      </form>
+      <a class="text-button" href="Bantu-Office-Home.html">Back to Office Home</a>
+    </section>
+  </main>
+</div>
+<script src="office-seed.js"></script>
+<script src="office-dates.js"></script>
+<script src="office-database.js"></script>
+<script src="office-shell.js"></script>
+<script>
+  const form = document.querySelector(".office-preferences");
+  form.elements.layout.value = officeShell.preference("bams-home-layout") === "classic" ? "classic" : "blue";
+  form.elements.sidebar.value = officeShell.preference("bams-sidebar") === "collapsed" ? "collapsed" : "expanded";
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const layout = form.elements.layout.value;
+    const sidebar = form.elements.sidebar.value;
+    const saved = officeShell.preference("bams-home-layout",layout) === layout &&
+      officeShell.preference("bams-sidebar",sidebar) === sidebar;
+    form.querySelector('[role="status"]').textContent = saved ? "Preferences saved." : "Preferences could not be saved in this browser.";
+    if (saved) window.dispatchEvent(new Event("office-preference-change"));
+  });
+</script>
+
+</body>
+</html>

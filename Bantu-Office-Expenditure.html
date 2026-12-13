@@ -137,6 +137,7 @@
   .receipt-print-frame { position:fixed; top:0; left:-10000px; width:800px; height:900px; border:0; }
 </style>
 <link rel="stylesheet" href="office-forms.css">
+<link rel="stylesheet" href="office-shell.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#123253">
 <link rel="apple-touch-icon" href="bams-icon-192.png">
@@ -149,7 +150,6 @@
     <nav aria-label="Main navigation">
       <p class="nav-heading">Office Operations</p>
       <a class="nav-item" href="Bantu-Office-Home.html">Office Home</a>
-      <a class="nav-item" href="Bantu-Office-Inbox.html">Inbox</a>
       <a class="nav-item" href="Bantu-Office-Expenditure.html" aria-current="page">Expenditure</a>
       <a class="nav-item" href="Bantu-Office-Documents.html">Documents</a>
       <p class="nav-heading">Registers</p>
@@ -160,7 +160,7 @@
   <main>
   <header class="page-header"><h1>Expenditure</h1><p>Review recorded expenses and keep office payments up to date.</p></header>
   <div class="subpage">
-    <div class="panel" id="inbox-source" hidden><span id="inbox-source-text"></span> · <a class="text-button" href="Bantu-Office-Inbox.html">Back to Inbox</a></div>
+    <div class="panel" id="pending-source" hidden><span id="pending-source-text"></span> · <a class="text-button" href="Bantu-Office-Documents.html?view=pending">Back to Pending</a></div>
     <div class="toolbar">
       <nav class="tabs" aria-label="Expenditure views">
         <a class="tab" id="register-tab" href="Bantu-Office-Expenditure.html">Expense Register</a>
@@ -175,11 +175,12 @@
           <button class="tab" type="button" data-area="Office">Office</button>
           <button class="tab" type="button" data-area="Project">Project</button>
         </div>
-        <div><span class="detail">Recorded total</span><strong id="total" class="money"></strong></div>
       </div>
+      <div id="register-period"></div>
+      <div id="register-summary"></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Date</th><th>Expense</th><th>Area</th><th>Receipt</th><th class="money">Amount</th></tr></thead>
+          <thead><tr><th>Date</th><th>Expense</th><th>Area</th><th>Expense type</th><th>Receipt</th><th class="money">Amount</th></tr></thead>
           <tbody id="expense-rows"></tbody>
         </table>
       </div>
@@ -202,14 +203,24 @@
       <div class="upload-zone" data-upload-zone><strong>Add Receipt</strong><span>Drag and drop a PDF or image, or choose a file.</span><input name="receipt" type="file" aria-label="Choose receipt" accept="application/pdf,image/*"><span class="detail" data-file-name aria-live="polite"></span></div>
       <div class="fields form-details">
         <label>Expense description<input name="description" maxlength="100" required></label>
-        <label>Receipt date<input name="date" type="date" required></label>
-        <label>Receipt amount (K)<input name="amount" type="number" min=".01" max="999999999" step=".01" required></label>
-        <label>Spending area<select name="area"><option>Office</option><option>Project</option></select></label>
+        <label>Expense date<input name="date" type="date" required></label>
+        <label>Amount (K)<input name="amount" type="number" min=".01" max="999999999" step=".01" required></label>
+        <label>Spending area<select name="area"><option>Office</option><option>Project</option><option>Pending</option></select></label>
         <label id="project-field" hidden>Project<select name="project"><option value="">Select project</option></select></label>
-
-
+        <label id="expense-type-field" hidden>Expense type<select name="expenseType"><option value="">Select type</option><option value="site">Site operating expense</option><option value="other">Other project expense</option></select></label>
+        <label id="expense-pending-note" hidden>Note (optional)<input name="note" maxlength="250"></label>
+        <label id="expense-pending-file" hidden>Use a pending item<select name="pendingFile"><option value="">Choose pending item</option></select></label>
       <p id="expense-error" class="form-note" role="alert"></p><button type="submit" class="primary-button">Save Expense</button>
       </div>
+    </form>
+  </dialog>
+  <dialog id="receipt-dialog" aria-labelledby="receipt-heading">
+    <header><h2 id="receipt-heading">Attach Receipt</h2><form method="dialog"><button class="close" aria-label="Close">x</button></form></header>
+    <form id="receipt-form" class="fields">
+      <label>Choose a PDF or image<input type="file" name="receipt" accept="application/pdf,image/*"></label>
+      <label id="receipt-pending-picker" hidden>Or use a pending file<select name="pendingFile"><option value="">Choose pending file</option></select></label>
+      <p id="receipt-error" role="alert"></p>
+      <button class="primary-button" type="submit">Attach Receipt</button>
     </form>
   </dialog>
   <dialog id="delete-expense-dialog" aria-labelledby="delete-expense-heading">
@@ -224,7 +235,10 @@
 
 </div>
 <script src="office-seed.js"></script>
+<script src="office-dates.js"></script>
 <script src="office-database.js"></script>
+<script src="office-shell.js"></script>
+<script src="office-expense-periods.js"></script>
 <script>
   const query = new URLSearchParams(location.search);
   const showRenewals = query.get("view") === "renewals";
@@ -233,12 +247,11 @@
   let selectedProject = "";
   let rows = [];
   const money = officeDatabase.money;
-  const incoming = query.get("inbox") || "";
   const attach = query.get("action") === "attach";
-  if (incoming) {
-    document.querySelector("#inbox-source").hidden = false;
-    document.querySelector("#inbox-source-text").textContent = (attach ? "Choose an expense to attach: " : "Receipt from Inbox: ") + incoming;
-  }
+  let pendingItems = [];
+  let sourceItem;
+  let expenseOrigin = "";
+  let cycles = new Map();
   const dialogForm = document.querySelector("#expense-dialog");
   const form = document.querySelector("#expense-form");
   const fields = form.elements;
@@ -248,7 +261,20 @@
   const filterButtons = document.querySelectorAll("[data-area]");
   const status = document.querySelector("#expense-status");
   const tbody = document.querySelector("#expense-rows");
-  let filter = selectedProject ? "Project" : "All";
+  let filter = "All";
+  const period = officeExpensePeriods.attach(document.querySelector("#register-period"), renderExpenses, () => ({
+    rows:visibleExpenses(), projectScope:filter === "Project",
+    scope: filter === "Project" && selectedProject ? projectNames[selectedProject] : filter + " expenses",
+    projectName: filter === "Project" ? projectNames[selectedProject] : "",
+    areaName
+  }));
+  const filingOrigin = () => query.get("from") === "project" ? selectedProject : "";
+  const areaName = row => row.project ? projectNames[row.project] || row.project : "Office";
+  function visibleExpenses() {
+    const scope = rows.filter(row => filter === "All" ||
+      (row.area === filter && (filter !== "Project" || !selectedProject || row.project === selectedProject)));
+    return officeExpensePeriods.filter(scope, period());
+  }
 
   document.querySelector("#register").hidden = showRenewals;
   document.querySelector("#renewals").hidden = !showRenewals;
@@ -278,11 +304,13 @@
     }
   });
 
-  function receiptFiles(row) {
-    return [
-      ...(row.asset ? [{name:row.filename,url:row.asset}] : []),
-      ...(row.attachments || []).map(file => ({name:file.name,file}))
-    ];
+  function sourceFinished(id) {
+    pendingItems = pendingItems.filter(item => item.id !== id);
+    if (sourceItem?.id !== id) return;
+    sourceItem = undefined;
+    document.querySelector("#pending-source").hidden = true;
+    for (const key of ["inbox","source","action","new","description"]) query.delete(key);
+    history.replaceState(null, "", location.pathname + (query.size ? "?" + query : "") + location.hash);
   }
 
   function receiptUrl(receipt) {
@@ -336,31 +364,63 @@
     return button;
   }
 
-  async function attachReceipt(row, button) {
+  const receiptDialog = document.querySelector("#receipt-dialog");
+  const receiptForm = document.querySelector("#receipt-form");
+  let receiptTarget;
+
+  function fillPending(select, filesOnly = true) {
+    const items = filesOnly ? pendingItems.filter(item => item.file || item.asset) : pendingItems;
+    select.replaceChildren(new Option(filesOnly ? "Choose pending file" : "Choose pending item",""),
+      ...items.map(item => new Option(item.title || item.filename || item.description,item.id)));
+    return items.length;
+  }
+
+  function openAttachment(row) {
+    receiptTarget = row;
+    receiptForm.reset();
+    document.querySelector("#receipt-error").textContent = "";
+    const fromPending = attach && sourceItem;
+    const picker = receiptForm.elements.pendingFile;
+    document.querySelector("#receipt-pending-picker").hidden = !fillPending(picker);
+    if (fromPending) picker.value = fromPending.id;
+    receiptDialog.showModal();
+  }
+
+  function checkReceipt(file) {
+    if (file && file.type !== "application/pdf" && !file.type.startsWith("image/")) throw new Error("Choose a PDF or image.");
+  }
+
+  receiptForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = receiptForm.querySelector('[type="submit"]');
+    if (button.disabled) return;
     button.disabled = true;
     try {
-      const source = query.get("source");
-      const item = source ? await officeDatabase.get("inbox", source) : null;
-      const file = await officeDatabase.attachment(item);
-      if (!file) throw new Error("No receipt is available in Inbox.");
-      const names = [row.receipt, incoming].filter(Boolean);
-      const attachments = [...(row.attachments || [])];
-      if (!attachments.some(other => other.name === file.name)) attachments.push(file);
-      await officeDatabase.finishInbox("expenses", {...row, receipt:[...new Set(names)].join(" · "), attachments}, source, true);
-      openExpenseId = undefined;
+      const source = receiptForm.elements.pendingFile.value;
+      const upload = receiptForm.elements.receipt.files[0];
+      if (source && upload) throw new Error("Choose either an upload or a pending file.");
+      const file = upload || await officeDatabase.attachment(pendingItems.find(item => item.id === source));
+      if (!file) throw new Error("Choose a receipt.");
+      checkReceipt(file);
+      await officeDatabase.writeExpense(receiptTarget.id, current => ({
+        ...current, receipt:file.name, attachments:[...(current.attachments || []), file]
+      }), source, false, filingOrigin());
+      sourceFinished(source);
+      receiptDialog.close();
       await refreshExpenses();
-      status.textContent = "Receipt linked to " + row.description + ".";
+      status.textContent = "Receipt attached.";
     } catch (error) {
-      status.textContent = "Could not link this receipt. " + error.message;
+      document.querySelector("#receipt-error").textContent = error.message;
+    } finally {
       button.disabled = false;
     }
-  }
+  });
 
   function showExpenseActions(row, receipts) {
     const detail = tbody.insertRow();
     detail.id = "expense-actions-" + row.id;
     const cell = detail.insertCell();
-    cell.colSpan = 5;
+    cell.colSpan = 6;
     const actions = document.createElement("div");
 
     actions.className = "expense-actions";
@@ -383,28 +443,32 @@
       group.append(download, actionButton("Print", () => printReceipt(receipt,row.id)));
       actions.append(group);
     }
-    if (attach && incoming) actions.append(actionButton("Attach here", event => attachReceipt(row,event.currentTarget)));
-    actions.append(actionButton("Delete", () => {
+    const editable = !row.cycle || row.paymentSource === "direct" || cycles.get(row.cycle)?.status === "Active";
+    const project = projects.find(project => project.id === row.project);
+    if (editable && (!row.project || project?.status === "Active" || filingOrigin() === row.project)) {
+      actions.append(actionButton("Attach Receipt", () => openAttachment(row)));
+    }
+    if (editable) actions.append(actionButton("Delete", () => {
       closeExpenseActions(row.id);
       pendingDeleteId = row.id;
       deleteDialog.returnValue = "";
       document.querySelector("#delete-expense-description").textContent =
-        row.description + " · " + row.date + " · " + money(row.amount) + ". This removes the expense from this browser.";
+        row.description + " · " + officeDates.format(row.date) + " · " + money(row.amount) + ". This removes the expense from this browser.";
       deleteDialog.showModal();
     },"secondary-button expense-delete"));
+    if (!editable) actions.append(document.createTextNode("Read only"));
     cell.append(actions);
   }
 
   function renderExpenses() {
     tbody.replaceChildren();
-    const visible = rows.filter((row) => filter === "All" ||
-      (row.area === filter && (filter !== "Project" || !selectedProject || row.project === selectedProject)));
+    const visible = visibleExpenses();
     if (!visible.some(row => row.id === openExpenseId)) openExpenseId = undefined;
     filterButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.area === filter)));
-    document.querySelector("#total").textContent = money(visible.reduce((sum, row) => sum + row.amount, 0));
+    document.querySelector("#register-summary").replaceChildren(officeExpensePeriods.summary(visible, filter === "Project"));
     for (const row of visible) {
       const tr = tbody.insertRow();
-      const receipts = receiptFiles(row);
+      const receipts = officeDatabase.supportingFiles(row);
       const expanded = openExpenseId === row.id;
       const activate = () => {
         if (expanded) {
@@ -417,14 +481,15 @@
       };
       tr.className = expanded ? "expense-row is-open" : "expense-row";
       tr.addEventListener("click", event => { if (!event.target.closest("button,a")) activate(); });
-      tr.insertCell().textContent = row.date;
+      tr.insertCell().textContent = officeDates.format(row.date);
       const toggle = actionButton(row.description, activate, "text-button expense-toggle");
       toggle.id = "expense-toggle-" + row.id;
       toggle.setAttribute("aria-expanded", String(expanded));
       if (expanded) toggle.setAttribute("aria-controls", "expense-actions-" + row.id);
       tr.insertCell().append(toggle);
-      tr.insertCell().textContent = row.project ? projectNames[row.project] : "Office";
-      tr.insertCell().textContent = [...new Set(receipts.map(receipt => receipt.name))].join(" · ") || row.receipt || "—";
+      tr.insertCell().textContent = areaName(row);
+      tr.insertCell().textContent = officeExpensePeriods.typeName(row);
+      tr.insertCell().textContent = [...new Set(receipts.map(receipt => receipt.name))].join(" · ") || "No receipt";
       const amount = tr.insertCell();
       amount.textContent = money(row.amount);
       amount.className = "money";
@@ -432,35 +497,57 @@
     }
     if (!visible.length) {
       const empty = tbody.insertRow().insertCell();
-      empty.colSpan = 5;
+      empty.colSpan = 6;
       empty.textContent = "No expenses in this view.";
     }
   }
 
   function showProjectField() {
     const isProject = fields.area.value === "Project";
-    const field = document.querySelector("#project-field");
-    field.hidden = !isProject;
-    field.style.display = isProject ? "grid" : "none";
-    fields.project.required = isProject;
+    const isPending = fields.area.value === "Pending";
+    document.querySelector("#project-field").hidden = !isProject;
+    document.querySelector("#expense-type-field").hidden = !isProject;
+    document.querySelector("#expense-pending-note").hidden = !isPending;
+    if (isPending) fields.pendingFile.value = "";
+    document.querySelector("#expense-pending-file").hidden = isPending || fields.pendingFile.options.length < 2 ||
+      Boolean(query.has("new") && sourceItem);
+    fields.project.required = fields.expenseType.required = isProject;
+    fields.date.required = fields.description.required = fields.amount.required = !isPending;
+    submit.textContent = isPending ? "Save to Pending" : "Save Expense";
   }
 
-  function openExpense(description = "", projectHint = "", direct = false) {
+  function openExpense(description = "", projectHint = "", origin = "") {
     form.reset();
+    expenseOrigin = origin;
     formError.textContent = "";
-    fields.description.value = description;
-    const eligible = officeDatabase.filingProjects(projects, direct ? projectHint : "");
+    const draft = query.has("new") && sourceItem;
+    const eligible = officeDatabase.filingProjects(projects, origin);
     officeDatabase.projectOptions(fields.project, eligible);
-    if (projectHint) {
+    fields.description.value = draft?.description || description;
+    fields.date.value = draft?.date || "";
+    if (draft?.amount != null) fields.amount.value = draft.amount;
+    fields.expenseType.value = draft?.expenseType || "";
+    const project = projectHint || draft?.project;
+    if (project) {
       fields.area.value = "Project";
-      fields.project.value = eligible.some(project => project.id === projectHint) ? projectHint : "";
+      fields.project.value = eligible.some(entry => entry.id === project) ? project : "";
     }
+    fields.area.options[2].disabled = Boolean(draft);
+    fillPending(fields.pendingFile, false);
     showProjectField();
     dialogForm.showModal();
   }
 
   fields.area.addEventListener("change", showProjectField);
-  document.querySelector("#record").addEventListener("click", () => openExpense());
+  fields.pendingFile.addEventListener("change", () => {
+    const item = pendingItems.find(row => row.id === fields.pendingFile.value);
+    if (!item) return;
+    if (!fields.description.value) fields.description.value = item.description || "";
+    if (!fields.date.value) fields.date.value = item.date || "";
+    if (!fields.amount.value && item.amount != null) fields.amount.value = item.amount;
+    if (!fields.expenseType.value) fields.expenseType.value = item.expenseType || "";
+  });
+  document.querySelector("#record").addEventListener("click", () => openExpense("", selectedProject, filingOrigin()));
   document.querySelectorAll(".renewal-expense").forEach((button) => button.addEventListener("click", () => openExpense(button.dataset.item)));
   filterButtons.forEach((button) => button.addEventListener("click", () => {
     filter = button.dataset.area;
@@ -469,7 +556,9 @@
     renderExpenses();
   }));
   async function refreshExpenses() {
-    rows = await officeDatabase.expenses();
+    const [expenses, funding] = await Promise.all([officeDatabase.expenses(), officeDatabase.list("fundingCycles")]);
+    rows = expenses;
+    cycles = new Map(funding.map(cycle => [cycle.id, cycle]));
     renderExpenses();
   }
 
@@ -480,21 +569,40 @@
     const amount = fields.amount.valueAsNumber;
     const area = fields.area.value;
     const project = area === "Project" ? fields.project.value : "";
-    if (!description || !Number.isFinite(amount) || amount <= 0 || (area === "Project" && (!project || !Array.from(fields.project.options).some(option => option.value === project)))) {
-      formError.textContent = "Enter a description, positive amount and the applicable project.";
+    if (area !== "Pending" && (!description || !Number.isFinite(amount) || amount <= 0 ||
+        (area === "Project" && (!project || !fields.expenseType.value)))) {
+      formError.textContent = "Enter a description, positive amount and the applicable project and expense type.";
       return;
     }
     saving = submit.disabled = true;
     formError.textContent = "";
     try {
-      const source = query.get("source");
-      const item = source ? await officeDatabase.get("inbox", source) : null;
-      const file = fields.receipt.files[0] || await officeDatabase.attachment(item);
-      await officeDatabase.finishInbox("expenses", {
-        id: officeDatabase.newId(), area, project, description, date:fields.date.value,
-        amount:Math.round(amount * 100) / 100, receipt:file?.name || incoming,
-        attachments:file ? [file] : [], savedAt:Date.now()
-      }, source);
+      const source = (query.has("new") && sourceItem?.id) || fields.pendingFile.value;
+      const item = pendingItems.find(row => row.id === source);
+      const upload = fields.receipt.files[0];
+      if ((item?.asset || item?.file) && upload) throw new Error("Choose either an upload or the pending file.");
+      const file = upload || await officeDatabase.attachment(item);
+      checkReceipt(file);
+      const date = fields.date.value;
+      const expenseType = area === "Project" ? fields.expenseType.value : "";
+      if (area === "Pending") {
+        if (!file && !description && !fields.note.value.trim() && !date && !Number.isFinite(amount)) {
+          throw new Error("Add a receipt or some expense details to save a draft.");
+        }
+        if (source) throw new Error("This item is already pending.");
+        await officeDatabase.savePending({kind:"expense", title:description || file?.name || "Pending expense",
+          project:expenseOrigin, description, date, amount:Number.isFinite(amount) ? amount : null,
+          note:fields.note.value.trim(), file, filename:file?.name, mime:file?.type});
+        dialogForm.close();
+        location.assign("Bantu-Office-Documents.html?view=pending");
+        return;
+      }
+      if (item && !file && (item.file || item.asset)) throw new Error("The pending receipt could not be loaded.");
+      await officeDatabase.writeExpense(null, () => ({
+        id:officeDatabase.newId(), area, project, expenseType, paymentSource:project ? "direct" : "",
+        description, date, amount, receipt:file?.name || "", attachments:file ? [file] : [], savedAt:Date.now()
+      }), source, false, expenseOrigin);
+      sourceFinished(source);
       filter = project && selectedProject && project !== selectedProject ? "All" : area;
       document.querySelector("#renewals").hidden = true;
       document.querySelector("#register").hidden = false;
@@ -513,16 +621,30 @@
   });
   async function startRegister() {
     try {
-      projects = await officeDatabase.projects();
+      [projects, pendingItems] = await Promise.all([officeDatabase.projects(), officeDatabase.pendingItems()]);
       projectNames = Object.fromEntries(projects.map(project => [project.id,project.name]));
       selectedProject = Object.hasOwn(projectNames, query.get("project")) ? query.get("project") : "";
       filter = selectedProject ? "Project" : "All";
-      officeDatabase.projectOptions(fields.project, officeDatabase.filingProjects(projects));
+      const source = query.get("source");
+      sourceItem = pendingItems.find(item => item.id === source);
+      const requestedExpense = query.get("expense");
+      if (requestedExpense) openExpenseId = requestedExpense;
       await refreshExpenses();
-      if (query.has("new")) {
-        const direct = query.get("from") === "project" && !incoming;
-        openExpense(query.get("description") || "", selectedProject, direct);
+      if (requestedExpense) {
+        const match = document.getElementById("expense-toggle-" + requestedExpense);
+        if (match) { match.focus({preventScroll:true}); match.scrollIntoView({block:"nearest"}); }
+        else status.textContent = "This expense is unavailable.";
       }
+      if (source && !sourceItem) {
+        status.textContent = "This pending item has already been filed or is unavailable.";
+        return;
+      }
+      if (sourceItem) {
+        document.querySelector("#pending-source").hidden = false;
+        document.querySelector("#pending-source-text").textContent = (attach ? "Choose an expense and select Attach Receipt: " : "Pending item: ") +
+          (sourceItem.title || sourceItem.description || "Expense draft");
+      }
+      if (query.has("new")) openExpense(query.get("description") || "", selectedProject, filingOrigin());
     } catch (error) {
       status.textContent = "Could not load expenses. " + error.message;
     }

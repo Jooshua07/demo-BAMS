@@ -1,0 +1,30 @@
+html:not([data-home-layout="blue"]) .home-preview-only,
+html[data-home-layout="blue"] .home-classic-only { display: none; }
+.home-stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.home-stat { display:grid; align-content:start; gap:4px; min-width:0; padding:11px 12px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:9px; text-decoration:none; }
+.home-stat:hover { background:#eaf2fa; }
+.home-stat .office-icon { color:var(--navy); }
+.home-card-label { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:650; line-height:1.25; }
+.home-card-label > [aria-hidden]:not(.office-icon) { display:none; }
+.home-stat strong { font-size:27px; line-height:1.16; }
+.home-support { color:var(--muted); font-size:12px; }
+.home-stat.needs-attention { border-left:3px solid #a83441; }
+.home-stat.needs-attention strong { color:#8b2634; }
+#home-renewals-card.needs-attention { border-left-color:#a87523; }
+#home-renewals-card.needs-attention strong { color:#765317; }
+.home-overview,[data-home-layout="blue"] .office-quick-actions { margin-bottom:13px; }
+[data-home-layout="blue"] .office-quick-actions { display:flex; flex-wrap:wrap; gap:8px; }
+[data-home-layout="blue"] .office-quick-actions .action { justify-content:flex-start; min-height:36px; border-radius:7px; padding:6px 11px; font-size:14px; }
+[data-home-layout="blue"] .office-quick-actions .office-primary-action { background:var(--navy); color:#fff; }
+[data-home-layout="blue"] .office-quick-actions .office-primary-action:hover { background:#215785; }
+[data-home-layout="blue"] .dashboard { gap:14px; grid-template-columns:minmax(0, 1fr) minmax(265px, 32%); }
+[data-home-layout="blue"] .primary, [data-home-layout="blue"] .right-rail { gap:12px; }
+[data-home-layout="blue"] .list .detail { line-height:1.25; }
+[data-home-layout="blue"] .row > span:first-child { min-width:0; overflow-wrap:anywhere; }
+[data-home-layout="blue"] .list .row-title { font-size:14px; line-height:1.3; }
+#home-load-error:empty { display:none; }
+@media (max-width: 1040px) { .home-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 950px) {
+  [data-home-layout="blue"] .dashboard { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width: 420px) { .home-stat { padding:9px; } }

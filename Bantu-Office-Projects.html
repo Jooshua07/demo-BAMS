@@ -122,12 +122,20 @@
   input, select { padding: 8px 10px; border: 1px solid #c9cfd1; border-radius: 6px; color: var(--ink); background: white; font: inherit; }
   .controls { margin-top: 15px; }
   .form-note { margin: 12px 0; color: var(--muted); font-size: 14px; }
-  .facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 14px; margin: 0; }
-  .facts dt { color: var(--muted); font-size: 13px; }
-  .facts dd { margin: 2px 0 0; font-weight: 600; }
+  .project-details { border: 0; }
+  .facts { display: grid; gap: 10px; margin: 0; }
+  .facts > div {
+    display: grid;
+    grid-template-columns: clamp(96px, 30%, 184px) minmax(0, 1fr);
+    column-gap: clamp(12px, 2vw, 24px);
+    align-items: baseline;
+  }
+  .facts dt { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
   tr:target { background: #eef0e7; }
 </style>
 <link rel="stylesheet" href="office-forms.css">
+<link rel="stylesheet" href="office-shell.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#123253">
 <link rel="apple-touch-icon" href="bams-icon-192.png">
@@ -140,7 +148,6 @@
     <nav aria-label="Main navigation">
       <p class="nav-heading">Office Operations</p>
       <a class="nav-item" href="Bantu-Office-Home.html">Office Home</a>
-      <a class="nav-item" href="Bantu-Office-Inbox.html">Inbox</a>
       <a class="nav-item" href="Bantu-Office-Expenditure.html">Expenditure</a>
       <a class="nav-item" href="Bantu-Office-Documents.html">Documents</a>
       <p class="nav-heading">Registers</p>
@@ -167,19 +174,22 @@
     <div class="toolbar">
       <a class="text-button" id="project-back">← Back to Projects</a>
       <div class="project-actions"><button class="secondary-button" id="edit-project" type="button">Edit Details</button>
+      <button class="secondary-button" id="complete-project" type="button">Complete Project</button>
       <button class="secondary-button" id="project-add-document" type="button">Add Document</button>
-      <a class="primary-button" id="project-record">Record Expense</a></div>
+<a class="primary-button" id="project-record">Record Expense</a></div>
     </div>
-    <section class="panel" aria-labelledby="summary-heading">
+    <section class="panel project-details" aria-labelledby="summary-heading">
       <div class="panel-head"><h2 id="summary-heading">Project Details</h2></div>
       <dl class="facts" id="project-facts"></dl>
     </section>
     <section class="panel" aria-labelledby="file-heading">
       <div class="panel-head"><h2 id="file-heading">Project Documents</h2></div>
+      <div id="project-paperwork"></div>
       <ul class="list" id="project-documents"></ul>
     </section>
     <section class="panel" aria-labelledby="ledger-heading">
       <div class="panel-head"><h2 id="ledger-heading">Project Expenditure</h2><a class="text-button" id="project-expenses">View in Expenditure →</a></div>
+      <div id="project-period"></div>
       <div id="project-ledger" aria-live="polite"></div>
     </section>
   </div>
@@ -195,9 +205,25 @@
       <label>Planned completion<input name="due" type="date"></label>
       <label>Status<select name="status"><option value="Active">Active</option><option value="Completed">Completed</option></select></label>
       <label id="completed-field" hidden>Actual completion<input name="completed" type="date"></label>
+      <label id="opening-contract" hidden>Signed contract PDF (optional)<input name="contract" type="file" accept="application/pdf,.pdf"></label>
+      <div id="closing-paperwork" class="fields project-paperwork-fields" hidden>
+        <label>Completion certificate PDF (optional)<input name="certificate" type="file" accept="application/pdf,.pdf"></label>
+        <label id="closing-existing" hidden>Or select a filed certificate<select name="certificateId"><option value="">Choose a filed certificate</option></select></label>
+        <p class="detail" id="closing-paperwork-status"></p>
+      </div>
       <label>Notes<textarea name="notes" rows="3" maxlength="800"></textarea></label>
       <p id="project-error" role="alert"></p>
       <button type="submit" class="primary-button">Save Project</button>
+    </form>
+  </dialog>
+
+  <dialog id="project-paperwork-dialog" aria-labelledby="project-paperwork-title">
+    <header><h2 id="project-paperwork-title"></h2><form method="dialog"><button class="close" aria-label="Close">x</button></form></header>
+    <form class="fields" id="project-paperwork-form">
+      <label>Upload PDF<input type="file" name="pdf" accept="application/pdf,.pdf"></label>
+      <label id="paperwork-from-register">Or select a filed PDF<select name="existing"><option value="">Choose a filed PDF</option></select></label>
+      <p id="paperwork-error" role="alert"></p>
+      <button type="submit" class="primary-button">Save Project Document</button>
     </form>
   </dialog>
 
@@ -207,22 +233,29 @@
       <div class="upload-zone" data-upload-zone><strong>Add Document</strong><span>Drag and drop a PDF or image, or choose a file.</span><input name="attachment" aria-label="Choose document" type="file" required accept="application/pdf,image/*"><span class="detail" data-file-name aria-live="polite"></span></div>
       <div class="fields form-details">
         <p class="detail" id="file-project-name"></p>
+        <label>File under<select name="destination"><option>Project</option><option>Pending</option></select></label>
+        <label id="project-pending-picker" hidden>Or choose a pending file<select name="pendingFile"><option value="">Choose pending file</option></select></label>
         <label>Title (required)<input name="title" required maxlength="140"></label>
         <label>Document type<select name="type"><option>Correspondence</option><option>Site Possession</option><option>Certificate</option><option>Contract</option><option>Compliance</option></select></label>
         <label>Document date (required)<input name="date" type="date" required></label>
         <label>Organisation<input name="party" maxlength="100"></label>
         <label>Reference<input name="ref" maxlength="60"></label>
+        <label id="project-pending-note" hidden>Note (optional)<input name="note" maxlength="250"></label>
         <p id="project-document-error" role="alert"></p>
         <button class="primary-button" type="submit">File Document</button>
       </div>
     </form>
   </dialog>
-  <p id="project-load-error" role="alert"></p>
+<p id="project-load-error" role="alert"></p>
 </main>
 
 </div>
 <script src="office-seed.js"></script>
+<script src="office-dates.js"></script>
 <script src="office-database.js"></script>
+<script src="office-shell.js"></script>
+<script src="office-expense-periods.js"></script>
+<script src="office-project-paperwork.js"></script>
 <script>
   const params = new URLSearchParams(location.search);
   const id = params.get("project");
@@ -236,19 +269,27 @@
 
   const date = value => value ? new Intl.DateTimeFormat("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(value)) : "—";
   function statusChanged() {
-    document.querySelector("#completed-field").hidden = form.elements.status.value !== "Completed";
+    const completed = form.elements.status.value === "Completed";
+    document.querySelector("#completed-field").hidden = !completed;
+    document.querySelector("#closing-paperwork").hidden = !completed;
+    form.elements.certificate.disabled = !completed;
+    form.elements.certificateId.disabled = !completed;
+    officeProjectPaperwork.updateCloseout(project, form);
   }
   form.elements.status.addEventListener("change",statusChanged);
-  function openEditor(record) {
+  function openEditor(record, complete = false) {
     form.reset();
     error.textContent = "";
-    document.querySelector("#project-dialog-title").textContent = record ? "Edit Project Details" : "New Project";
+    document.querySelector("#project-dialog-title").textContent = complete ? "Complete Project" : record ? "Edit Project Details" : "New Project";
     if (record) for (const field of fields) form.elements[field].value = record[field] || "";
+    if (complete) form.elements.status.value = "Completed";
+    document.querySelector("#opening-contract").hidden = Boolean(record);
     statusChanged();
     editor.showModal();
   }
   document.querySelector("#new-project").addEventListener("click", () => openEditor());
   document.querySelector("#edit-project").addEventListener("click", () => openEditor(project));
+  document.querySelector("#complete-project").addEventListener("click", () => openEditor(project, true));
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const submit = form.querySelector('[type="submit"]');
@@ -260,12 +301,16 @@
       return;
     }
     if (updates.status !== "Completed") updates.completed = "";
-    const record = {...project, ...updates, id:project?.id || officeDatabase.newId()};
+    const record = {...updates, id:project?.id || officeDatabase.newId()};
     submit.disabled = true;
     error.textContent = "";
     try {
-      if (project) await officeDatabase.save("projects",record);
-      else await officeDatabase.add("projects",record);
+      const contract = project ? null : form.elements.contract.files[0];
+      const certificate = updates.status === "Completed" ? form.elements.certificate.files[0] : null;
+      const certificateId = updates.status === "Completed" ? form.elements.certificateId.value : "";
+      if (certificate && certificateId) throw new Error("Upload a certificate or choose a filed one.");
+      for (const file of [contract, certificate].filter(Boolean)) await officeProjectPaperwork.validatePdf(file);
+      await officeDatabase.saveProject(record, {contract:{file:contract}, certificate:{file:certificate,id:certificateId}}, !project);
       location.assign("Bantu-Office-Projects.html?" + new URLSearchParams({project:record.id}));
     } catch (failure) {
       error.textContent = "Could not save project. " + failure.message;
@@ -277,11 +322,12 @@
   const projectsName = "Bantu-Office-Projects.html";
   const expensesName = "Bantu-Office-Expenditure.html";
 
-  function renderList() {
+  async function renderList() {
     document.querySelector(inHistory ? "#history-tab" : "#current-tab").setAttribute("aria-current", "page");
     document.querySelector("#project-list-heading").textContent = inHistory ? "Project History" : "Current Projects";
     document.querySelector("#date-heading").textContent = inHistory ? "Completed" : "Planned completion";
     const table = document.querySelector("#project-rows");
+    const paperwork = inHistory ? await officeDatabase.list("documents") : [];
     for (const item of projects) {
       if ((item.status === "Completed") !== inHistory) continue;
       const row = table.insertRow();
@@ -300,61 +346,110 @@
       badge.className = item.status === "Completed" ? "status good" : "status count";
       badge.textContent = item.status;
       row.insertCell().append(badge);
-    }
-  }
-
-  async function renderLedger() {
-    const ledger = document.querySelector("#project-ledger");
-    try {
-      const rows = (await officeDatabase.expenses()).filter(row => row.project === id);
-      const total = document.createElement("strong");
-      total.textContent = "Recorded expenditure: " + officeDatabase.money(rows.reduce((sum,row) => sum + row.amount, 0));
-      const list = document.createElement("ul");
-      for (const row of rows) {
-        const line = document.createElement("li");
-        line.textContent = row.description + " · " + officeDatabase.money(row.amount);
-        list.append(line);
+      if (inHistory && !officeDatabase.projectDocument(item, paperwork, "certificate")) {
+        const pending = document.createElement("div");
+        pending.className = "detail";
+        pending.textContent = "Completion certificate pending";
+        badge.after(pending);
       }
-      ledger.replaceChildren(total,list);
-    } catch (error) {
-      ledger.textContent = "Could not load project expenses. " + error.message;
     }
   }
 
+  let projectExpenses = [];
+  const projectPeriod = officeExpensePeriods.attach(document.querySelector("#project-period"), renderLedger, () => ({
+    rows:officeExpensePeriods.filter(projectExpenses, projectPeriod()),
+    scope:project.name, projectScope:true, projectName:project.name, areaName:() => project.name
+  }));
+
+  function renderLedger() {
+    const rows = officeExpensePeriods.filter(projectExpenses, projectPeriod());
+    const table = document.createElement("div");
+    table.className = "table-wrap";
+    table.append(officeExpensePeriods.table(rows, () => project.name));
+    document.querySelector("#project-ledger").replaceChildren(officeExpensePeriods.summary(rows, true), table);
+  }
+
+  async function refreshLedger() {
+    try {
+      projectExpenses = (await officeDatabase.expenses()).filter(row => row.project === id);
+      renderLedger();
+    } catch (error) {
+      document.querySelector("#project-ledger").textContent = "Could not load project expenses. " + error.message;
+    }
+  }
 
   const documentEditor = document.querySelector("#project-document-dialog");
   const documentForm = document.querySelector("#project-document-form");
   const documentError = document.querySelector("#project-document-error");
-  document.querySelector("#project-add-document").addEventListener("click", () => {
+  let pendingFiles = [];
+  const documentFields = documentForm.elements;
+  function showDocumentDestination() {
+    const isPending = documentFields.destination.value === "Pending";
+    const item = pendingFiles.find(row => row.id === documentFields.pendingFile.value);
+    document.querySelector("#project-pending-picker").hidden = isPending || !pendingFiles.length;
+    document.querySelector("#project-pending-note").hidden = !isPending;
+    documentFields.attachment.required = isPending || !item;
+    documentFields.title.required = documentFields.date.required = !isPending;
+    documentForm.querySelector('[type="submit"]').textContent = isPending ? "Save to Pending" : "File Document";
+  }
+  documentFields.destination.addEventListener("change", () => {
+    if (documentFields.destination.value === "Pending") documentFields.pendingFile.value = "";
+    showDocumentDestination();
+  });
+  documentFields.pendingFile.addEventListener("change", () => {
+    const item = pendingFiles.find(row => row.id === documentFields.pendingFile.value);
+    if (item) {
+      if (!documentFields.title.value) documentFields.title.value = item.title || item.description || "";
+      if (!documentFields.date.value) documentFields.date.value = item.date || "";
+      if (item.type && Array.from(documentFields.type.options).some(option => option.value === item.type)) documentFields.type.value = item.type;
+    }
+    showDocumentDestination();
+  });
+  document.querySelector("#project-add-document").addEventListener("click", async () => {
     documentForm.reset();
     documentError.textContent = "";
     document.querySelector("#file-project-name").textContent = project.name;
-    officeDatabase.documentTypes(documentForm.elements.type);
-    documentEditor.showModal();
+    officeDatabase.documentTypes(documentFields.type);
+    try {
+      pendingFiles = (await officeDatabase.pendingItems()).filter(row => row.file || row.asset);
+    } catch (error) {
+      pendingFiles = [];
+      documentError.textContent = "Could not load pending files. " + error.message;
+    }
+    documentFields.pendingFile.replaceChildren(new Option("Choose pending file",""),
+      ...pendingFiles.map(row => new Option(row.title || row.filename,row.id)));
+    showDocumentDestination();
+    if (!documentEditor.open) documentEditor.showModal();
   });
   documentForm.addEventListener("submit", async event => {
     event.preventDefault();
     const submit = documentForm.querySelector('[type="submit"]');
     if (submit.disabled) return;
-    const fields = documentForm.elements;
-    const file = fields.attachment.files[0];
-    const title = fields.title.value.trim();
-    if (!title || !file || (file.type !== "application/pdf" && !file.type.startsWith("image/"))) {
-      documentError.textContent = "Enter a title and choose a PDF or image.";
-      return;
-    }
     submit.disabled = true;
     documentError.textContent = "";
-    const entry = {id:officeDatabase.newId(), project:project.id, title, type:fields.type.value,
-      date:fields.date.value, party:fields.party.value.trim(), ref:fields.ref.value.trim(),
-      file, mime:file.type, filename:file.name};
     try {
-      await officeDatabase.add("documents", entry);
+      const upload = documentFields.attachment.files[0];
+      const source = documentFields.pendingFile.value;
+      if (upload && source) throw new Error("Choose either an upload or a pending file.");
+      const item = pendingFiles.find(row => row.id === source);
+      const file = upload || await officeDatabase.attachment(item);
+      if (!file || (file.type !== "application/pdf" && !file.type.startsWith("image/"))) throw new Error("Choose a PDF or image.");
+      const entry = {id:officeDatabase.newId(), project:project.id, title:documentFields.title.value.trim(),
+        type:documentFields.type.value, date:documentFields.date.value, party:documentFields.party.value.trim(),
+        ref:documentFields.ref.value.trim(), file, mime:file.type, filename:file.name};
+      if (documentFields.destination.value === "Pending") {
+        await officeDatabase.savePending({...entry, title:entry.title || file.name, kind:"document", note:documentFields.note.value.trim()});
+        documentEditor.close();
+        location.assign("Bantu-Office-Documents.html?view=pending");
+        return;
+      }
+      if (!entry.title || !entry.date) throw new Error("Enter a title and date.");
+      await officeDatabase.fileDocument(entry, source, project.id);
       appendProjectDocument(entry.title, entry.id);
       documentEditor.close();
+      officeProjectPaperwork.refresh(id);
     } catch (error) {
-
-      documentError.textContent = "Could not file this document. " + error.message;
+      documentError.textContent = "Could not save this document. " + error.message;
     } finally {
       submit.disabled = false;
     }
@@ -377,10 +472,12 @@
     document.querySelector("#project-heading").textContent = project.name;
     document.querySelector("#project-subtitle").textContent = "Project File · " + project.client;
     document.querySelector("#project-back").href = projectsName + (project.status === "Completed" ? "?view=history" : "");
-    document.querySelector("#project-expenses").href = expensesName + "?project=" + id;
+    document.querySelector("#complete-project").hidden = project.status === "Completed";
+    officeProjectPaperwork.refresh(id);
+    document.querySelector("#project-expenses").href = expensesName + "?" + new URLSearchParams({project:id,from:"project"});
     document.querySelector("#project-record").href = expensesName + "?" + new URLSearchParams({project:id,new:"1",from:"project"});
-    renderLedger();
-    window.addEventListener("pageshow", event => { if (event.persisted) renderLedger(); });
+    refreshLedger();
+    window.addEventListener("pageshow", event => { if (event.persisted) refreshLedger(); });
     const facts = document.querySelector("#project-facts");
     const labels = [["Awarding institution", project.client], ["Project reference",project.reference], ["Location",project.place],
       ["Start date", date(project.start)], ["Planned completion",date(project.due)],
@@ -412,7 +509,8 @@
     if (project) renderProject();
     else {
       if (id) document.querySelector("#project-load-error").textContent = "This project is not available in this browser.";
-      renderList();
+      if (params.has("new")) openEditor();
+      return renderList();
     }
   }).catch(error => { document.querySelector("#project-load-error").textContent = "Could not load projects. " + error.message; });
 </script>

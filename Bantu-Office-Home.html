@@ -103,6 +103,19 @@
   }
 </style>
 <link rel="stylesheet" href="office-forms.css">
+<link rel="stylesheet" href="office-home-blue.css">
+<script>
+  (() => {
+    const requested = new URLSearchParams(location.search).get("layout");
+    let layout = requested === "classic" || requested === "blue" ? requested : "";
+    try {
+      if (layout) localStorage.setItem("bams-home-layout", layout);
+      else layout = localStorage.getItem("bams-home-layout");
+    } catch {}
+    document.documentElement.dataset.homeLayout = layout === "classic" ? "classic" : "blue";
+  })();
+</script>
+<link rel="stylesheet" href="office-shell.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#123253">
 <link rel="apple-touch-icon" href="bams-icon-192.png">
@@ -115,7 +128,6 @@
     <nav aria-label="Main navigation">
       <p class="nav-heading">Office Operations</p>
       <a class="nav-item" href="Bantu-Office-Home.html" aria-current="page">Office Home</a>
-      <a class="nav-item" href="Bantu-Office-Inbox.html">Inbox</a>
       <a class="nav-item" href="Bantu-Office-Expenditure.html">Expenditure</a>
       <a class="nav-item" href="Bantu-Office-Documents.html">Documents</a>
       <p class="nav-heading">Registers</p>
@@ -125,16 +137,48 @@
   </aside>
   <main>
     <header class="page-header">
-      <h1>Office Home</h1>
-      <p>Review receipts, record expenses and organise company files.</p>
+      <div class="home-preview-only home-company">
+        <h1>Office Overview</h1>
+        <p id="home-preview-date"></p>
+      </div>
+      <h1 class="home-classic-only">Office Home</h1>
+      <p class="home-classic-only">Review receipts, record expenses and organise company files.</p>
     </header>
+    <section class="home-preview-only home-overview" aria-label="Office summary">
+      <div class="home-stat-grid">
+        <a class="home-stat" data-icon="pending" href="Bantu-Office-Documents.html?view=pending">
+          <span class="home-card-label">Pending Filing <span aria-hidden="true">›</span></span>
+          <strong id="home-pending-total">—</strong>
+          <span class="home-support">Files and expense drafts awaiting filing</span>
+        </a>
+        <a class="home-stat" data-icon="project" href="Bantu-Office-Projects.html">
+          <span class="home-card-label">Active Projects <span aria-hidden="true">›</span></span>
+          <strong id="home-active-projects">—</strong>
+          <span class="home-support">Active project files</span>
+        </a>
+        <a class="home-stat" id="home-overdue-card" data-icon="compliance" href="Bantu-Office-Compliance.html?status=overdue">
+          <span class="home-card-label">Overdue Compliance</span>
+          <strong id="home-overdue-total">—</strong>
+          <span class="home-support">Expired records</span>
+        </a>
+        <a class="home-stat" id="home-renewals-card" data-icon="reminder" href="Bantu-Office-Compliance.html?status=renewals">
+          <span class="home-card-label">Upcoming Renewals</span>
+          <strong id="home-renewals-total">—</strong>
+          <span class="home-support">Due within 30 days</span>
+        </a>
+      </div>
+    </section>
+    <section class="actions office-quick-actions" aria-label="Quick actions">
+      <a class="action home-classic-only" href="Bantu-Office-Documents.html?view=pending"><span>Pending</span><span class="count" id="pending-count" aria-label="Pending count loading">—</span></a>
+      <a class="action" data-icon="document" href="Bantu-Office-Documents.html?file=1">File Document</a>
+      <a class="action office-primary-action" data-icon="expense" href="Bantu-Office-Expenditure.html?new=1">Record Expense</a>
+      <a class="action home-preview-only" data-icon="project" href="Bantu-Office-Projects.html?new=1">Add Project</a>
+      <a class="action home-preview-only" data-icon="reminder" href="Bantu-Office-Reminders.html?new=1">Add Reminder</a>
+    </section>
+    <p id="home-load-error" role="status"></p>
     <div class="dashboard">
       <div class="primary">
-        <section class="actions" aria-label="Quick actions">
-          <a class="action" href="Bantu-Office-Inbox.html"><span>Inbox</span><span class="count" id="inbox-count" aria-label="Inbox loading">—</span></a>
-          <a class="action" href="Bantu-Office-Inbox.html?add=1"><span>Add File</span><span class="arrow" aria-hidden="true">＋</span></a>
-          <a class="action" href="Bantu-Office-Expenditure.html?new=1"><span>Record Expense</span><span class="arrow" aria-hidden="true">↗</span></a>
-        </section>
+
         <section class="panel" aria-labelledby="projects-heading">
           <div class="panel-head"><h2 id="projects-heading">Recent Projects</h2><a class="text-button" href="Bantu-Office-Projects.html">Active Projects →</a></div>
           <ul class="list" id="recent-projects"></ul>
@@ -151,16 +195,20 @@
           <a class="text-button" href="Bantu-Office-Compliance.html">View Compliance →</a>
         </section>
         <section class="panel" aria-labelledby="reminders-heading">
-          <div class="panel-head"><h2 id="reminders-heading">Reminders</h2></div>
+          <div class="panel-head"><h2 id="reminders-heading">Reminders</h2><a class="text-button" href="Bantu-Office-Reminders.html?new=1">Add Reminder</a></div>
           <ul class="list" id="office-reminders"><li class="detail">No office reminders scheduled.</li></ul>
-          <a class="text-button" href="Bantu-Office-Expenditure.html?view=renewals">Office Renewals →</a>
+          <a class="text-button" href="Bantu-Office-Reminders.html">View All Reminders →</a>
         </section>
       </aside>
     </div>
   </main>
 </div>
 <script src="office-seed.js"></script>
+<script src="office-dates.js"></script>
 <script src="office-database.js"></script>
+<script src="office-shell.js"></script>
+<script src="office-reminders.js"></script>
+<script src="office-home-blue.js"></script>
 <script>
   function dashboardRow(list,id,title,details,page,key,badge) {
     const row = document.createElement("li");
@@ -186,30 +234,45 @@
     list.append(row);
   }
   async function updateDashboard() {
+    document.querySelector("#home-load-error").textContent = "";
     try {
-      const [inbox,projects,documents,compliance] = await Promise.all([
-        officeDatabase.list("inbox"),officeDatabase.projects(),officeDatabase.list("documents"),officeDatabase.list("compliance")
+      const [pending,projects,documents,compliance] = await Promise.all([
+        officeDatabase.pendingItems(),officeDatabase.projects(),officeDatabase.list("documents"),officeDatabase.list("compliance")
       ]);
-      const count = inbox.filter(item => !item.processed && !item.follow).length;
-      const badge = document.querySelector("#inbox-count");
+      const count = pending.length;
+      const badge = document.querySelector("#pending-count");
       badge.textContent = count;
-      badge.setAttribute("aria-label",count + " waiting for review");
+      badge.setAttribute("aria-label",count + " awaiting filing");
+      officeHomeBlue.update(count, projects, compliance);
+      officeReminders.dashboard(document.querySelector("#office-reminders"));
       const projectList = document.querySelector("#recent-projects");
       const documentList = document.querySelector("#recent-documents");
       const complianceList = document.querySelector("#upcoming-compliance");
       [projectList, documentList, complianceList].forEach(list => list.replaceChildren());
       for (const item of projects.filter(item => item.status === "Active").sort((a,b) => (b.start || "").localeCompare(a.start || "")).slice(0,3)) {
-        dashboardRow(projectList,item.id,item.name,[item.client,item.due].filter(Boolean).join(" · "),"Bantu-Office-Projects.html","project");
+        dashboardRow(projectList,item.id,item.name,[item.client,item.due && "Due " + officeDates.format(item.due),item.status].filter(Boolean).join(" · "),"Bantu-Office-Projects.html","project");
       }
       for (const item of documents.sort((a,b) => b.date.localeCompare(a.date)).slice(0,3)) {
-        dashboardRow(documentList,item.id,item.title,[item.type,item.date].join(" · "),"Bantu-Office-Documents.html","doc");
+        dashboardRow(documentList,item.id,item.title,[item.type,officeDates.format(item.date,""),projects.find(project => project.id === item.project)?.name].filter(Boolean).join(" · "),"Bantu-Office-Documents.html","doc");
       }
-      for (const item of compliance.sort((a,b) => a.due.localeCompare(b.due)).filter(item => officeDatabase.complianceStatus(item.due) !== "Current").slice(0,3)) {
-        dashboardRow(complianceList,item.id,item.title,item.due,"Bantu-Office-Compliance.html","record",officeDatabase.complianceStatus(item.due));
+      const deadlines = compliance.filter(item => item.due && officeDates.days(item.due) <= 30)
+        .sort((a,b) => a.due.localeCompare(b.due));
+      for (const item of deadlines.slice(0,3)) {
+        const state = officeDatabase.complianceStatus(item.due);
+        const detail = (state === "Overdue" ? "Expired " : "Expires ") + officeDates.format(item.due) + " · " + officeDates.relative(item.due);
+        dashboardRow(complianceList,item.id,item.title,detail,"Bantu-Office-Compliance.html","record",state);
+      }
+      for (const [list, label] of [[projectList,"No active projects."],[documentList,"No filed documents."],[complianceList,"No overdue or upcoming renewals."]]) {
+        if (list.children.length) continue;
+        const empty = document.createElement("li");
+        empty.className = "detail";
+        empty.textContent = label;
+        list.append(empty);
       }
     } catch (error) {
-      document.querySelector("#inbox-count").textContent = "—";
-      document.querySelector("#inbox-count").setAttribute("aria-label","Inbox count unavailable");
+      document.querySelector("#home-load-error").textContent = "Office records could not be loaded.";
+      document.querySelector("#pending-count").textContent = "—";
+      document.querySelector("#pending-count").setAttribute("aria-label","Pending count unavailable");
       console.error("Could not load office records.",error);
     }
   }

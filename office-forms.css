@@ -8,6 +8,31 @@
   }
 }
 
+.project-paperwork-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.project-paperwork { display: grid; gap: 8px; margin-block: 6px 12px; }
+.project-paperwork-fields { grid-column: 1 / -1; }
+.period-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.period-controls label { display: grid; gap: 4px; font-size: 14px; }
+.period-controls [data-period][aria-pressed="true"] { color: var(--navy); border-bottom-color: var(--navy); font-weight: 650; }
+.period-controls select, .period-controls input {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+#project-period, #register-period { margin-block: 10px; }
+.period-error:empty { display: none; }
+.expense-summary { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-block: 12px; }
+.expense-summary dt { color: var(--muted); font-size: 13px; }
+.expense-summary dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.expense-report .table-wrap { overflow-x: auto; }
 dialog:modal {
   max-height: calc(100dvh - 20px);
   box-shadow: 0 22px 70px #10284233;

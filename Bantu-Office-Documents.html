@@ -138,6 +138,7 @@
   }
 </style>
 <link rel="stylesheet" href="office-forms.css">
+<link rel="stylesheet" href="office-shell.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#123253">
 <link rel="apple-touch-icon" href="bams-icon-192.png">
@@ -150,7 +151,6 @@
     <nav aria-label="Main navigation">
       <p class="nav-heading">Office Operations</p>
       <a class="nav-item" href="Bantu-Office-Home.html">Office Home</a>
-      <a class="nav-item" href="Bantu-Office-Inbox.html">Inbox</a>
       <a class="nav-item" href="Bantu-Office-Expenditure.html">Expenditure</a>
       <a class="nav-item" href="Bantu-Office-Documents.html" aria-current="page">Documents</a>
       <p class="nav-heading">Registers</p>
@@ -160,8 +160,12 @@
   </aside>
   <main><header class="page-header"><h1>Documents</h1><p>Find and preview filed paperwork across projects and the office.</p></header>
 <div class="workspace">
+  <nav class="buttons no-print" aria-label="Document views">
+    <a id="filed-tab" class="quiet" href="Bantu-Office-Documents.html">Filed Documents</a>
+    <a id="pending-tab" class="quiet" href="?view=pending">Pending <span id="pending-count"></span></a>
+  </nav>
   <div class="bar no-print">
-    <div class="filters">
+    <div class="filters" id="document-filters">
       <label>Search<input id="search" type="search" placeholder="Title, organisation or reference"></label>
       <label>Project<select id="project-filter"><option value="all">All Projects</option><option value="">General Office</option></select></label>
       <label>Document Type<select id="type-filter"><option value="">All Types</option><option>Correspondence</option><option>Site Possession</option><option>Certificate</option><option>Contract</option><option>Compliance</option></select></label>
@@ -171,7 +175,7 @@
   </div>
   <p class="state no-print" id="file-status" role="status" hidden></p>
   <div class="split">
-    <section class="panel no-print"><div class="panel-head"><h2>Filed Documents</h2><span class="detail" id="count"></span></div><ul class="list" id="document-list"></ul></section>
+    <section class="panel no-print"><div class="panel-head"><h2 id="document-list-heading">Filed Documents</h2><span class="detail" id="count"></span></div><ul class="list" id="document-list"></ul></section>
     <section class="panel" id="document-detail" hidden><h2 id="document-title"></h2><p class="state" id="document-facts"></p>
       <div class="preview" id="document-preview"></div>
       <div class="buttons" id="document-actions"></div>
@@ -184,12 +188,14 @@
     <div class="upload-zone" data-upload-zone id="pick-document"><strong>Add Document</strong><span>Drag and drop a PDF or image, or choose a file.</span><input name="attachment" type="file" aria-label="Choose document" accept="application/pdf,image/*"><span class="detail" data-file-name aria-live="polite"></span></div>
     <div class="fields form-details">
     <p class="state" id="source"></p>
-    <label>Project<select name="project"><option value="">General Office</option></select></label>
+    <label>File under<select name="destination"><option>Office</option><option>Project</option><option>Pending</option></select></label>
+    <label id="filing-project" hidden>Project<select name="project"><option value="">Select project</option></select></label>
     <label>Document Type<select name="type"><option>Correspondence</option><option>Site Possession</option><option>Certificate</option><option>Contract</option><option>Compliance</option></select></label>
 
     <label>Title<input name="title" required maxlength="140"></label>
     <label>Date<input name="date" type="date" required></label>
     <label>Organisation<input name="party" maxlength="100"></label><label>Reference<input name="ref" maxlength="60"></label>
+    <label id="document-pending-note" hidden>Note (optional)<input name="note" maxlength="250"></label>
 
     <button class="solid">File Document</button>
     </div>
@@ -197,7 +203,9 @@
 </dialog>
 </main></div>
 <script src="office-seed.js"></script>
+<script src="office-dates.js"></script>
 <script src="office-database.js"></script>
+<script src="office-shell.js"></script>
 <script src="office-files.js"></script>
 <script>
 const el = (selector) => document.querySelector(selector);
@@ -231,6 +239,12 @@ function row(label, detail, id, chosen, handler) {
 const preview = officeFiles.preview;
 
 let records = [];
+let pending = [];
+let pendingSource;
+const pendingView = params.get("view") === "pending";
+el(pendingView ? "#pending-tab" : "#filed-tab").setAttribute("aria-current","page");
+el("#document-filters").hidden = pendingView;
+el("#document-list-heading").textContent = pendingView ? "Pending" : "Filed Documents";
 const form = el("#file-form");
 const fields = form.elements;
 let selected;
@@ -240,27 +254,33 @@ const render = () => {
   const kind = el("#type-filter").value;
   const from = el("#from").value;
   const to = el("#to").value;
-  const visible = records.filter(item => [item.title, item.party, item.ref, projectName(item.project)].join(" ").toLowerCase().includes(words)
+  el("#pending-count").textContent = "(" + pending.length + ")";
+  const visible = pendingView ? pending : records.filter(item => [item.title, item.party, item.ref, projectName(item.project)].join(" ").toLowerCase().includes(words)
     && (project === "all" || item.project === project) && (!kind || item.type === kind) && (!from || item.date >= from) && (!to || item.date <= to));
   if (!visible.includes(selected)) selected = undefined;
   el("#count").textContent = String(visible.length);
-  el("#document-list").replaceChildren(...visible.map(item => row(item.title,
-    [item.type, item.date, projectName(item.project), item.party, item.ref].filter(Boolean).join(" · "), item.id, item === selected,
+  el("#document-list").replaceChildren(...visible.map(item => row(item.title || item.description || "Pending expense",
+    pendingView ? [item.kind === "expense" ? "Expense draft" : "File", officeDates.format(item.addedAt || item.date,""), item.note].filter(Boolean).join(" · ") :
+    [item.type, officeDates.format(item.date,""), projectName(item.project), item.party, item.ref].filter(Boolean).join(" · "), item.id, item === selected,
     () => {
       selected = selected === item ? undefined : item;
       render();
       if (selected && matchMedia("(max-width: 900px)").matches) el("#document-detail").scrollIntoView({block:"start"});
     })));
-  if (!visible.length) el("#document-list").append(make("li", "No matching documents.", "state"));
+  if (!visible.length) el("#document-list").append(make("li", pendingView ? "No pending items." : "No matching documents.", "state"));
   el("#document-detail").hidden = !selected;
   if (!selected) {
     el("#document-preview").replaceChildren();
     el("#document-actions").replaceChildren();
     return;
   }
-  el("#document-title").textContent = selected.title;
-  el("#document-facts").textContent = [selected.type, projectName(selected.project), selected.date, selected.party, selected.ref].filter(Boolean).join(" · ");
-  preview(el("#document-preview"), selected);
+  el("#document-title").textContent = selected.title || selected.description || "Pending expense";
+  el("#document-facts").textContent = [selected.type, projectName(selected.project), officeDates.format(selected.date,""), selected.party, selected.ref].filter(Boolean).join(" · ");
+  if (pendingView) {
+    el("#document-facts").textContent = [officeDates.format(selected.addedAt || selected.date,""),
+      selected.note, selected.description, selected.amount == null ? "" : officeDatabase.money(selected.amount)].filter(Boolean).join(" · ");
+  }
+  preview(el("#document-preview"), {...selected, title:el("#document-title").textContent});
   const fileUrl = selected.object || selected.asset;
   const download = fileUrl ? action("Download", fileUrl, "solid") : null;
   if (download) download.download = selected.filename || selected.title;
@@ -271,54 +291,82 @@ const render = () => {
   if (selected.project) {
     el("#document-actions").append(action("Open Project File", url("Projects", {project:selected.project})));
   }
+  if (pendingView) {
+    const data = {source:selected.id};
+    if (fileUrl) {
+      el("#document-actions").append(action("File Document", url("Documents", {...data,file:"1"})),
+        action("Attach to Existing Expense", url("Expenditure", {...data,action:"attach"})));
+    }
+    el("#document-actions").append(action("Record Expense", url("Expenditure", {...data,new:"1"})));
+    el("#document-actions").append(action("Choose Completed Project", url("Projects", {view:"history"})));
+  }
   if (selected.compliance) el("#document-actions").append(action("Open Compliance Record", url("Compliance", {record:selected.compliance})));
 };
-const suggest = () => fields.title.value = fields.type.value + (fields.project.value ? " – " + projectName(fields.project.value) : "");
-function openFile(inbox = "") {
+function updateDestination() {
+  const project = fields.destination.value === "Project";
+  const isPending = fields.destination.value === "Pending";
+  el("#filing-project").hidden = !project;
+  el("#document-pending-note").hidden = !isPending;
+  fields.project.required = project;
+  fields.title.required = fields.date.required = !isPending;
+  form.querySelector(".solid").textContent = isPending ? "Save to Pending" : "File Document";
+}
+function openFile(item) {
   form.reset();
-  el("#source").textContent = inbox ? "From Inbox: " + inbox : "";
-  el("#pick-document").hidden = Boolean(inbox);
-  fields.attachment.required = !inbox;
-  if (inbox) {
-    fields.project.value = params.get("project") || "";
-    if (fields.project.selectedIndex < 0) el("#source").textContent += " · Choose an active project or General Office.";
-    if (params.get("type")) fields.type.value = params.get("type");
-    fields.date.value = params.get("date") || "";
+  pendingSource = item;
+  el("#source").textContent = item ? "Pending file: " + (item.title || item.filename) : "";
+  el("#pick-document").hidden = Boolean(item);
+  fields.attachment.required = !item;
+  fields.destination.querySelector('option[value="Pending"], option:last-child').disabled = Boolean(item);
+  if (item) {
+    fields.title.value = item.title || item.description || "";
+    fields.date.value = item.date || "";
+    if (item.type && Array.from(fields.type.options).some(option => option.value === item.type)) fields.type.value = item.type;
+    fields.party.value = item.party || "";
+    fields.ref.value = item.ref || "";
+    fields.project.value = item.project || "";
+    if (item.project) {
+      fields.destination.value = "Project";
+      if (!fields.project.value) el("#source").textContent += " · For a completed project, file from its Project File.";
+    }
   }
-  suggest();
+  updateDestination();
   el("#file-dialog").showModal();
 }
-fields.project.onchange = fields.type.onchange = suggest;
-form.onsubmit = async (event) => {
+fields.destination.onchange = updateDestination;
+form.onsubmit = async event => {
   event.preventDefault();
-  const submit = form.querySelector("button");
+  const submit = form.querySelector(".solid");
   if (submit.disabled) return;
-  if (fields.project.selectedIndex < 0) {
-    el("#source").textContent = "Choose an active project or General Office.";
-    return;
-  }
   submit.disabled = true;
   try {
-  const source = params.get("source") || "";
-  const inboxItem = source && params.has("file") ? await officeDatabase.get("inbox", source) : null;
-  const file = fields.attachment.files[0] || await officeDatabase.attachment(inboxItem);
-  if (file && (file.type !== "application/pdf" && !file.type.startsWith("image/"))) {
-    el("#source").textContent = "Choose a PDF or image.";
-    return;
-  }
-  const entry = {id:officeDatabase.newId(), title:fields.title.value.trim(), type:fields.type.value, date:fields.date.value,
-    project:fields.project.value, party:fields.party.value.trim(), ref:fields.ref.value.trim(), source,
-    ...(file ? {file, mime:file.type, filename:file.name} : {})};
-  await officeDatabase.finishInbox("documents", entry, params.has("file") ? source : null);
-  records.unshift(file ? {...entry, object:URL.createObjectURL(file)} : entry);
-  el("#search").value = el("#type-filter").value = el("#from").value = el("#to").value = "";
-  el("#project-filter").value = "all";
-  el("#file-dialog").close();
-  el("#file-status").hidden = false;
-  el("#file-status").textContent = "Document filed.";
-  render();
+    const file = pendingSource ? await officeDatabase.attachment(pendingSource) : fields.attachment.files[0];
+    if (!file || (file.type !== "application/pdf" && !file.type.startsWith("image/"))) throw new Error("Choose a PDF or image.");
+    const entry = {id:officeDatabase.newId(), title:fields.title.value.trim(), type:fields.type.value, date:fields.date.value,
+      project:fields.destination.value === "Project" ? fields.project.value : "",
+      party:fields.party.value.trim(), ref:fields.ref.value.trim(), file, mime:file.type, filename:file.name};
+    if (fields.destination.value === "Pending") {
+      await officeDatabase.savePending({...entry, title:entry.title || file.name, kind:"document", note:fields.note.value.trim()});
+      el("#file-dialog").close();
+      location.assign(url("Documents", {view:"pending"}));
+      return;
+    }
+    if (!entry.title) throw new Error("Enter a document title.");
+    await officeDatabase.fileDocument(entry, pendingSource?.id);
+    if (pendingSource || pendingView) {
+      el("#file-dialog").close();
+      location.assign(url("Documents", {doc:entry.id}));
+      return;
+    }
+    records.unshift({...entry, object:URL.createObjectURL(file)});
+    el("#search").value = el("#type-filter").value = el("#from").value = el("#to").value = "";
+    el("#project-filter").value = "all";
+    el("#file-dialog").close();
+    el("#file-status").hidden = false;
+    el("#file-status").textContent = "Document filed.";
+    render();
   } catch (error) {
-    el("#source").textContent = "Could not file this document. " + error.message;
+    el("#source").textContent = "Could not save this file. " + error.message;
   } finally {
     submit.disabled = false;
   }
@@ -327,7 +375,8 @@ for (const id of ["#search","#project-filter","#type-filter","#from","#to"]) el(
 el("#file-button").onclick = () => openFile();
 async function startDocuments() {
   try {
-    const [saved, projects] = await Promise.all([officeDatabase.list("documents"), officeDatabase.projects()]);
+    const [saved, projects, drafts] = await Promise.all([officeDatabase.list("documents"), officeDatabase.projects(), officeDatabase.pendingItems()]);
+    pending = drafts.map(item => item.file ? {...item, object:URL.createObjectURL(item.file)} : item);
     names = Object.fromEntries(projects.map(project => [project.id,project.name]));
     const filter = el("#project-filter");
     const general = filter.options[1];
@@ -336,6 +385,7 @@ async function startDocuments() {
     officeDatabase.projectOptions(fields.project, officeDatabase.filingProjects(projects));
     officeDatabase.documentTypes(fields.type);
     officeDatabase.documentTypes(el("#type-filter"));
+    el("#type-filter").add(new Option("Combined Project PDF"));
     records = [...saved.map(item => item.file ? {...item, object:URL.createObjectURL(item.file)} : item), ...records];
     selected = records.find(item => item.id === params.get("doc"));
   } catch (error) {
@@ -344,8 +394,17 @@ async function startDocuments() {
     el("#file-status").textContent = "Could not load filed documents. " + error.message;
   }
   render();
-  if (params.has("file")) openFile(params.get("inbox") || "");
+  if (params.has("file")) {
+    const source = params.get("source");
+    const item = pending.find(row => row.id === source);
+    if (!source || item) openFile(item);
+    else {
+      el("#file-status").hidden = false;
+      el("#file-status").textContent = "This pending item has already been filed or is unavailable.";
+    }
+  }
 }
+window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 startDocuments();
 </script>
 <script src="office-forms.js"></script>

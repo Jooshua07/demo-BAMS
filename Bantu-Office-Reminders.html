@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reminders · BAMS</title>
+
+<link rel="stylesheet" href="office-forms.css">
+<link rel="stylesheet" href="office-shell.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#123253">
+<link rel="apple-touch-icon" href="bams-icon-192.png">
+<script src="office-pwa.js" defer></script>
+</head>
+<body class="office-standalone">
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark"><img src="bantu-emblem.png" width="30" height="30" alt=""></span><div><strong>BAMS Demo</strong><small>Bantu Ventures Ltd</small></div></div>
+    <nav aria-label="Main navigation">
+      <p class="nav-heading">Office Operations</p>
+      <a class="nav-item" href="Bantu-Office-Home.html">Office Home</a>
+      <a class="nav-item" href="Bantu-Office-Expenditure.html">Expenditure</a>
+      <a class="nav-item" href="Bantu-Office-Documents.html">Documents</a>
+      <p class="nav-heading">Registers</p>
+      <a class="nav-item" href="Bantu-Office-Projects.html">Projects</a>
+      <a class="nav-item" href="Bantu-Office-Compliance.html">Compliance</a>
+    </nav>
+  </aside>
+  <main>
+    <header class="page-header"><h1>Reminders</h1><p>Track office follow-ups, renewals and deadlines.</p></header>
+    <section class="panel" id="office-reminder-register">
+      <div class="panel-head">
+        <div class="reminder-actions" role="group" aria-label="Filter reminders">
+          <button type="button" data-reminder-filter="open">Outstanding</button>
+          <button type="button" data-reminder-filter="Upcoming">Upcoming</button>
+          <button type="button" data-reminder-filter="Overdue">Overdue</button>
+          <button type="button" data-reminder-filter="Completed">Completed</button>
+          <button type="button" data-reminder-filter="all">All</button>
+        </div>
+        <button class="office-primary-action" type="button" id="add-reminder">Add Reminder</button>
+      </div>
+      <p role="status"></p>
+      <ul class="list" id="reminder-list"></ul>
+    </section>
+    <dialog id="reminder-dialog" aria-labelledby="reminder-dialog-title">
+      <header><h2 id="reminder-dialog-title">Add Reminder</h2><form method="dialog"><button class="close" aria-label="Close">×</button></form></header>
+      <form class="reminder-form">
+        <label class="reminder-wide">Title<input name="title" required maxlength="140"></label>
+        <label>Due date<input type="date" name="due" required></label>
+        <label>Due time (optional)<input type="time" name="time"></label>
+        <label>Priority<select name="priority"><option>Low</option><option selected>Normal</option><option>High</option></select></label>
+        <label>Category<select name="category"></select></label>
+        <label class="reminder-wide">Related record (optional)<select name="related"><option value="">None</option></select></label>
+        <label class="reminder-wide">Notes (optional)<textarea name="notes" rows="2" maxlength="500"></textarea></label>
+        <p class="reminder-wide" role="alert"></p>
+        <button class="office-primary-action" type="submit">Save Reminder</button>
+      </form>
+    </dialog>
+  </main>
+</div>
+<script src="office-seed.js"></script>
+<script src="office-dates.js"></script>
+<script src="office-database.js"></script>
+<script src="office-shell.js"></script>
+<script src="office-reminders.js"></script>
+<script>officeReminders.mount(document.querySelector("#office-reminder-register"));</script>
+
+</body>
+</html>
